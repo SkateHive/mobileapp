@@ -18,13 +18,16 @@ export const COMMUNITY_TAG = ENV_COMMUNITY_TAG || 'hive-173115';
 export const MODERATOR_PUBLIC_KEY = ENV_MODERATOR_PUBLIC_KEY;
 
 // --- Hive Client ---
+// deathwing is last: its proxy answers 500 for get_content_replies on snaps
+// containers with ~500+ replies (checked 2026-11-30), so every full container
+// failed there first and the feed page came back nearly empty.
 const HiveClient = new Client([
-  "https://api.deathwing.me",
-  "https://techcoderx.com",
   "https://api.hive.blog",
+  "https://techcoderx.com",
   "https://anyx.io",
   "https://hive-api.arcange.eu",
   "https://hive-api.3speak.tv",
+  "https://api.deathwing.me",
 ]);
 
 // Export the client for reuse in other modules
