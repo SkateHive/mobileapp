@@ -18,7 +18,7 @@ import { router } from "expo-router";
 import { canPost, castVote, submitReport } from "~/lib/posting";
 import { useAuth } from "~/lib/auth-provider";
 import { useVoteValue } from "~/lib/hooks/useVoteValue";
-import { useViewportTracker, useIsItemVisible } from "~/lib/ViewportTracker";
+import { useIsItemVisible } from "~/lib/ViewportTracker";
 import { Text } from "../ui/text";
 import { VotingSlider } from "../ui/VotingSlider";
 import { CoachTip } from "~/components/onboarding/Coach";
@@ -92,8 +92,6 @@ export const PostCard = React.memo(
     const { session, followingList, updateUserRelationship } = useAuth();
     const { estimateVoteValue, isLoading: isVoteValueLoading } =
       useVoteValue(currentUsername);
-    const { registerItem, unregisterItem } =
-      useViewportTracker();
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
     const [isVoting, setIsVoting] = useState(false);
@@ -109,12 +107,6 @@ export const PostCard = React.memo(
     const [selectedReportReason, setSelectedReportReason] = useState("");
     const [reportAdditionalInfo, setReportAdditionalInfo] = useState("");
     const [isSubmittingReport, setIsSubmittingReport] = useState(false);
-
-    // Register/unregister with viewport tracker
-    useEffect(() => {
-      registerItem(post.permlink);
-      return () => unregisterItem(post.permlink);
-    }, [post.permlink, registerItem, unregisterItem]);
 
     // Check if this post is currently visible
     const isVisible = useIsItemVisible(post.permlink);
