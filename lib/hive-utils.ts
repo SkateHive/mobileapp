@@ -18,15 +18,17 @@ export const COMMUNITY_TAG = ENV_COMMUNITY_TAG || 'hive-173115';
 export const MODERATOR_PUBLIC_KEY = ENV_MODERATOR_PUBLIC_KEY;
 
 // --- Hive Client ---
-// deathwing is last: its proxy answers 500 for get_content_replies on snaps
-// containers with ~500+ replies (checked 2026-11-30), so every full container
-// failed there first and the feed page came back nearly empty.
+// Fastest first, as measured on 2026-11-30. deathwing is last: its proxy
+// answers 500 for get_content_replies on snaps containers with ~500+ replies,
+// so every full container failed there first and the feed page came back
+// nearly empty. anyx.io, hive-api.arcange.eu and hive-api.3speak.tv were
+// dropped: they no longer answer at all.
 const HiveClient = new Client([
   "https://api.hive.blog",
+  "https://api.syncad.com",
   "https://techcoderx.com",
-  "https://anyx.io",
-  "https://hive-api.arcange.eu",
-  "https://hive-api.3speak.tv",
+  "https://rpc.mahdiyari.info",
+  "https://api.openhive.network",
   "https://api.deathwing.me",
 ]);
 
