@@ -18,7 +18,7 @@ import { router } from "expo-router";
 import { canPost, castVote, submitReport } from "~/lib/posting";
 import { useAuth } from "~/lib/auth-provider";
 import { useVoteValue } from "~/lib/hooks/useVoteValue";
-import { useViewportTracker } from "~/lib/ViewportTracker";
+import { useViewportTracker, useIsItemVisible } from "~/lib/ViewportTracker";
 import { Text } from "../ui/text";
 import { VotingSlider } from "../ui/VotingSlider";
 import { CoachTip } from "~/components/onboarding/Coach";
@@ -92,7 +92,7 @@ export const PostCard = React.memo(
     const { session, followingList, updateUserRelationship } = useAuth();
     const { estimateVoteValue, isLoading: isVoteValueLoading } =
       useVoteValue(currentUsername);
-    const { isItemVisible, registerItem, unregisterItem } =
+    const { registerItem, unregisterItem } =
       useViewportTracker();
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
@@ -117,7 +117,7 @@ export const PostCard = React.memo(
     }, [post.permlink, registerItem, unregisterItem]);
 
     // Check if this post is currently visible
-    const isVisible = isItemVisible(post.permlink);
+    const isVisible = useIsItemVisible(post.permlink);
 
     // Only computed once on mount (useState ignores the initializer on subsequent renders)
     // Same rule as the sync below: bridge votes carry rshares but no weight.

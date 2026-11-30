@@ -1,67 +1,73 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useMemo, useSyncExternalStore, ReactNode } from 'react';
+
+// Which feed items are on screen. Kept outside React state so a scroll only
+// re-renders the cards whose visibility flipped, not every mounted card.
+function createStore() {
+  let visible = new Set<string>();
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    has: (id: string) => visible.has(id),
+    update(items: string[]) {
+      visible = new Set(items);
+      notify();
+    },
+    remove(id: string) {
+      if (!visible.has(id)) return;
+      visible = new Set(visible);
+      visible.delete(id);
+      notify();
+    },
+  };
+}
+
+type Store = ReturnType<typeof createStore>;
 
 interface ViewportTrackerContextType {
-  visibleItems: Set<string>;
+  store: Store | null;
   registerItem: (id: string) => void;
   unregisterItem: (id: string) => void;
   updateVisibleItems: (items: string[]) => void;
-  isItemVisible: (id: string) => boolean;
 }
 
 const ViewportTrackerContext = createContext<ViewportTrackerContextType | undefined>(undefined);
 
-interface ViewportTrackerProviderProps {
-  children: ReactNode;
-}
-
-export function ViewportTrackerProvider({ children }: ViewportTrackerProviderProps) {
-  const [visibleItems, setVisibleItems] = useState<Set<string>>(new Set());
-
-  const registerItem = useCallback((id: string) => {
-    // Items are registered but visibility is controlled by updateVisibleItems
+export function ViewportTrackerProvider({ children }: { children: ReactNode }) {
+  const value = useMemo<ViewportTrackerContextType>(() => {
+    const store = createStore();
+    return {
+      store,
+      registerItem: () => {},
+      unregisterItem: store.remove,
+      updateVisibleItems: store.update,
+    };
   }, []);
 
-  const unregisterItem = useCallback((id: string) => {
-    setVisibleItems(prev => {
-      const newSet = new Set(prev);
-      newSet.delete(id);
-      return newSet;
-    });
-  }, []);
-
-  const updateVisibleItems = useCallback((items: string[]) => {
-    setVisibleItems(new Set(items));
-  }, []);
-
-  const isItemVisible = useCallback((id: string) => {
-    return visibleItems.has(id);
-  }, [visibleItems]);
-
-  const value = {
-    visibleItems,
-    registerItem,
-    unregisterItem,
-    updateVisibleItems,
-    isItemVisible,
-  };
-
-  return (
-    <ViewportTrackerContext.Provider value={value}>
-      {children}
-    </ViewportTrackerContext.Provider>
-  );
+  return <ViewportTrackerContext.Provider value={value}>{children}</ViewportTrackerContext.Provider>;
 }
 
 // Safe fallback when used outside a provider — treats all items as visible
 const fallbackContext: ViewportTrackerContextType = {
-  visibleItems: new Set(),
+  store: null,
   registerItem: () => {},
   unregisterItem: () => {},
   updateVisibleItems: () => {},
-  isItemVisible: () => true, // Default to visible when no provider
 };
+const noSubscribe = () => () => {};
 
 export function useViewportTracker() {
-  const context = useContext(ViewportTrackerContext);
-  return context ?? fallbackContext;
+  return useContext(ViewportTrackerContext) ?? fallbackContext;
+}
+
+/** Re-renders only when this item's visibility changes. */
+export function useIsItemVisible(id: string) {
+  const { store } = useViewportTracker();
+  return useSyncExternalStore(
+    store ? store.subscribe : noSubscribe,
+    () => (store ? store.has(id) : true),
+  );
 }
