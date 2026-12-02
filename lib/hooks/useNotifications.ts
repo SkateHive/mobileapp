@@ -47,6 +47,10 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
     try {
       if (refresh) {
         setIsLoading(true);
+        // This request supersedes a page load in flight, whose finally will
+        // then skip its reset: clear it here or "load more" stays locked.
+        isLoadingMoreRef.current = false;
+        setIsLoadingMore(false);
         setHiveNotifications([]);
         setCrosspostNotifications([]);
         setHasMore(true);
@@ -86,7 +90,10 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
   }, [username, userbase, session?.userbaseToken]);
 
   const loadMoreNotifications = useCallback(async () => {
-    if (!username || username === 'SPECTATOR' || userbase || isLoadingMore || !hasMore) {
+    // Not while the first page loads: the empty list reaches its end at once,
+    // and taking a new request id here would orphan that load, leaving
+    // isLoading stuck true (and the pull-to-refresh spinner with it).
+    if (!username || username === 'SPECTATOR' || userbase || isLoading || isLoadingMore || !hasMore) {
       return;
     }
 
@@ -128,7 +135,7 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
         setIsLoadingMore(false);
       }
     }
-  }, [username, userbase, hiveNotifications, isLoadingMore, hasMore]);
+  }, [username, userbase, hiveNotifications, isLoading, isLoadingMore, hasMore]);
 
   const markAsRead = useCallback(async () => {
     if (username === 'SPECTATOR') return;
