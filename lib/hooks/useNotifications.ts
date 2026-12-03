@@ -21,6 +21,9 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   // Ref so the interval callback always reads the latest value without causing interval recreation
   const isLoadingMoreRef = useRef(false);
+  // Read by loadMore: the state lags a render behind setIsLoading(true), and
+  // onEndReached can fire on the empty list inside that gap.
+  const isLoadingRef = useRef(false);
   // Switching accounts leaves the previous request in flight. Without this, its
   // response lands after the new account's state was cleared and the old
   // account's notifications appear under the new one. Same guard the badge
@@ -41,11 +44,18 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
       // Say so, or the list stays armed for a next page that cannot exist and
       // the first scroll asks Hive about a handle it has never heard of (#61).
       setHasMore(false);
+      // This request id orphans any load in flight, so its finally won't
+      // reset the flags: do it here.
+      isLoadingRef.current = false;
+      setIsLoading(false);
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
       return;
     }
 
     try {
       if (refresh) {
+        isLoadingRef.current = true;
         setIsLoading(true);
         // This request supersedes a page load in flight, whose finally will
         // then skip its reset: clear it here or "load more" stays locked.
@@ -85,7 +95,10 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
       console.error('Error fetching notifications:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch notifications');
     } finally {
-      if (requestId === requestIdRef.current) setIsLoading(false);
+      if (requestId === requestIdRef.current) {
+        isLoadingRef.current = false;
+        setIsLoading(false);
+      }
     }
   }, [username, userbase, session?.userbaseToken]);
 
@@ -93,7 +106,7 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
     // Not while the first page loads: the empty list reaches its end at once,
     // and taking a new request id here would orphan that load, leaving
     // isLoading stuck true (and the pull-to-refresh spinner with it).
-    if (!username || username === 'SPECTATOR' || userbase || isLoading || isLoadingMore || !hasMore) {
+    if (!username || username === 'SPECTATOR' || userbase || isLoadingRef.current || isLoadingMore || !hasMore) {
       return;
     }
 
@@ -135,7 +148,7 @@ export function useNotifications(disableAutoRefresh: boolean = false) {
         setIsLoadingMore(false);
       }
     }
-  }, [username, userbase, hiveNotifications, isLoading, isLoadingMore, hasMore]);
+  }, [username, userbase, hiveNotifications, isLoadingMore, hasMore]);
 
   const markAsRead = useCallback(async () => {
     if (username === 'SPECTATOR') return;
