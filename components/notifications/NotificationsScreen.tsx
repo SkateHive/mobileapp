@@ -142,7 +142,7 @@ export const NotificationsScreen = React.memo(() => {
         onEndReachedThreshold={0.1}
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
+            refreshing={isLoading && notifications.length > 0}
             onRefresh={refresh}
             tintColor={theme.colors.green}
             colors={[theme.colors.green]}
