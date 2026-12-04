@@ -1,4 +1,12 @@
 {
+  "private.title": "Private post",
+  "private.manage": "Manage my private snaps",
+  "private.compose": "Only me · Snap",
+  "private.wallet": "Hive Keychain",
+  "private.wallet_hint": "Open this link in the Hive Keychain browser. Use Share to copy it.",
+  "private.share": "Share link",
+  "private.open": "Open link",
+  "private.retry": "Could not verify this thread. Retry",
   "auth.about.account_1": "You start with a lite account: post, comment and vote from day one, with no crypto setup at all.",
   "auth.about.account_3": "A few things need an account in your name: following people, editing your profile, and earning rewards directly.",
   "auth.about.account_title": "🐝 Your account, explained",
