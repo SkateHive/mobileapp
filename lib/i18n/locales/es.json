@@ -199,7 +199,7 @@
   "create.ig.handle_save_failed": "No se pudo guardar el usuario",
   "create.ig.handle_saved": "Usuario de Instagram guardado",
   "create.ig.toggle_hint": "Un curador lo revisa antes de publicarlo",
-  "create.ig.toggle_label": "Enviar a la curación de Instagram",
+  "create.ig.toggle_label": "Enviar a Instagram",
   "create.input.placeholder": "¿Qué tienes en mente?",
   "create.media.add": "Añadir archivo",
   "create.media.selecting": "Seleccionando...",
