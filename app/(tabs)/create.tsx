@@ -365,20 +365,21 @@ export default function CreatePost() {
         <View style={styles.pickActions}>
           <Pressable
             onPress={pickMedia}
-            style={styles.pickButton}
+            accessibilityRole="button"
+            style={[styles.pickButton, styles.mediaButton]}
             disabled={isSelectingMedia}
           >
             {isSelectingMedia ? (
-              <ActivityIndicator size="small" color={theme.colors.text} />
+              <ActivityIndicator size="small" color={theme.colors.black} />
             ) : (
-              <Ionicons name="images-outline" size={22} color={theme.colors.text} />
+              <Ionicons name="images-outline" size={36} color={theme.colors.black} />
             )}
-            <Text style={styles.pickButtonText}>
+            <Text style={[styles.pickButtonText, styles.mediaButtonText]}>
               {isSelectingMedia ? t("create.media.selecting") : t("create.media.add")}
             </Text>
           </Pressable>
-          <Pressable onPress={startTextOnly} style={styles.pickButton}>
-            <Ionicons name="create-outline" size={22} color={theme.colors.text} />
+          <Pressable accessibilityRole="button" onPress={startTextOnly} style={styles.pickButton}>
+            <Ionicons name="create-outline" size={36} color={theme.colors.text} />
             <Text style={styles.pickButtonText}>{t("create.step.text_only")}</Text>
           </Pressable>
         </View>
@@ -567,10 +568,9 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xxxl,
     fontFamily: theme.fonts.bold,
     color: theme.colors.text,
-    marginLeft: theme.spacing.md,
+    lineHeight: 44,
     marginTop: theme.spacing.xxl,
-    marginBottom: theme.spacing.sm,
-    paddingTop: theme.spacing.md,
+    marginBottom: theme.spacing.md,
   },
   topBar: {
     flexDirection: "row",
@@ -597,30 +597,35 @@ const styles = StyleSheet.create({
   },
   pickActions: {
     flexDirection: "row",
-    gap: theme.spacing.sm,
-    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
   },
   pickButton: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minHeight: 48,
-    flexDirection: "row",
+    flex: 1,
+    maxWidth: 216,
+    aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    gap: theme.spacing.sm,
+    padding: theme.spacing.sm,
     borderRadius: theme.borderRadius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    backgroundColor: theme.colors.secondaryCard,
+  },
+  mediaButton: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   pickButtonText: {
-    flexShrink: 1,
     textAlign: "center",
     lineHeight: 24,
     color: theme.colors.text,
-    fontFamily: theme.fonts.default,
+    fontFamily: theme.fonts.bold,
+  },
+  mediaButtonText: {
+    color: theme.colors.black,
   },
   hidden: {
     display: "none",
