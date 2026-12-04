@@ -1,4 +1,12 @@
 {
+  "private.title": "Publicación privada",
+  "private.manage": "Administrar mis snaps privados",
+  "private.compose": "Solo yo · Snap",
+  "private.wallet": "Hive Keychain",
+  "private.wallet_hint": "Abre el enlace en el navegador de Hive Keychain. Puedes copiarlo desde Compartir.",
+  "private.share": "Compartir enlace",
+  "private.open": "Abrir enlace",
+  "private.retry": "No se pudo verificar el hilo. Reintentar",
   "auth.about.account_1": "Empiezas con una cuenta lite: publica, comenta y vota desde el primer día, sin configurar nada de cripto.",
   "auth.about.account_3": "Algunas cosas requieren una cuenta a tu nombre: seguir a otras personas, editar tu perfil y recibir recompensas directamente.",
   "auth.about.account_title": "🐝 Tu cuenta, explicada",

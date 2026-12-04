@@ -1,3 +1,4 @@
+import { ThreadGate } from "./PrivatePost";
 import React, { useRef, useEffect, useState } from "react";
 import {
   View,
@@ -35,7 +36,16 @@ interface FullConversationDrawerProps {
   partial?: boolean; // when true, drawer occupies 80% height anchored to the bottom
 }
 
-export function FullConversationDrawer({
+export function FullConversationDrawer(props: FullConversationDrawerProps) {
+  if (!props.visible) return null;
+  return <ThreadGate key={JSON.stringify([props.author,props.permlink])} author={props.author} permlink={props.permlink}
+    fallback={content=><Modal visible onRequestClose={props.onClose} animationType="slide"><View style={{flex:1,justifyContent:"center",backgroundColor:theme.colors.background}}>
+      {content}<Pressable onPress={props.onClose}><Text>{t("common.back")}</Text></Pressable></View></Modal>}>
+    <PublicDrawer {...props} />
+  </ThreadGate>;
+}
+
+function PublicDrawer({
   visible,
   onClose,
   author,

@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { PrivatePostCard } from "./PrivatePost";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { HIVE_AVATAR_URL } from "~/lib/constants";
 import { useSoftPostOverlay } from "~/lib/userbase/soft-post-context";
@@ -83,7 +85,11 @@ interface PostCardProps {
   onOpenFullConversation?: (post: Discussion | NestedDiscussion) => void;
 }
 
-export const PostCard = React.memo(
+export const PostCard = React.memo(function PostCard(props: PostCardProps) {
+  return isPrivatePost(props.post) ? <PrivatePostCard post={props.post} /> : <PublicPostCard {...props} />;
+});
+
+const PublicPostCard = React.memo(
   ({ post, currentUsername, onOpenFullConversation }: PostCardProps) => {
     // Mask the shared @skateuser account with the real (email/lite) author.
     const softOverlay = useSoftPostOverlay(post.author, post.permlink);

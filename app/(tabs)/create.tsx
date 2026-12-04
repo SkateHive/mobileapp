@@ -1,3 +1,4 @@
+import { openPrivatePage } from "~/components/Feed/PrivatePost";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import React, { useEffect, useRef, useState } from "react";
@@ -382,6 +383,15 @@ export default function CreatePost() {
             <Text style={styles.pickButtonText}>{t("create.step.text_only")}</Text>
           </Pressable>
         </View>
+        <Pressable accessibilityRole="button" style={styles.pickButton} onPress={() => openPrivatePage("/compose/private/snap")}>
+          <Text style={styles.pickButtonText}>{t("private.compose")}</Text>
+        </Pressable>
+        {session && session.kind !== "userbase" && canPost(session) && username && (
+          <Pressable accessibilityRole="button" style={styles.pickButton} onPress={() =>
+            openPrivatePage(`/private-magposts/index.html?kind=snaps&author=${encodeURIComponent(username)}`)}>
+            <Text style={styles.pickButtonText}>{t("private.manage")}</Text>
+          </Pressable>
+        )}
         <RecentMediaGallery onMediaSelect={handleGalleryMediaSelect} maxItems={30} />
       </ScrollView>
 

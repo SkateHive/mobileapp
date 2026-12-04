@@ -1,3 +1,4 @@
+import { ThreadGate } from "~/components/Feed/PrivatePost";
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -21,6 +22,14 @@ import type { NestedDiscussion } from '~/lib/types';
 import { t } from '~/lib/i18n';
 
 export default function ConversationScreen() {
+  const {author,permlink} = useLocalSearchParams<{author:string;permlink:string}>();
+  return <ThreadGate key={JSON.stringify([author,permlink])} author={author} permlink={permlink}
+    fallback={content=><SafeAreaView style={styles.container}><Pressable onPress={() => router.back()}><Text>{t("common.back")}</Text></Pressable>{content}</SafeAreaView>}>
+    <PublicConversation />
+  </ThreadGate>;
+}
+
+function PublicConversation() {
   const { author, permlink, postData } = useLocalSearchParams<{
     author: string;
     permlink: string;
