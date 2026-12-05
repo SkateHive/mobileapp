@@ -21,6 +21,12 @@ export interface ProfilePageDeps<P> {
   fetchApiPage: (page: number, limit: number) => Promise<{ posts: any[]; hasNextPage: boolean }>;
   /** The next batch from the Hive history scan; empty when there is no more. */
   fetchHivePage: () => Promise<P[]>;
+  /**
+   * The user's own profile only: the snaps among their latest Hive comments.
+   * The API's page 1 sits in a CDN cache for minutes, so a snap just posted
+   * would be missing from it.
+   */
+  fetchRecentHive?: () => Promise<P[]>;
 }
 
 export interface ProfilePage<P> {
@@ -42,15 +48,31 @@ export function apiSnapToPost(item: any): any {
   };
 }
 
+// The API says "…Z", Hive leaves the zone off; both are UTC.
+const time = (created: string) => new Date(created.endsWith("Z") ? created : created + "Z").getTime();
+
+/** The API page plus the recent Hive snaps it lacks, newest first. */
+export function mergeRecent(apiPosts: any[], recent: any[]): any[] {
+  const known = new Set(apiPosts.map((p) => p.permlink));
+  const missing = recent.filter((p) => !known.has(p.permlink));
+  if (missing.length === 0) return apiPosts;
+  return [...missing, ...apiPosts].sort((a, b) => time(b.created) - time(a.created));
+}
+
 export async function loadProfilePage<P>(
   source: ProfileSource,
   deps: ProfilePageDeps<P>
 ): Promise<ProfilePage<P>> {
   if (source.kind === "api") {
+    // Started together with page 1; a failure only costs the freshness.
+    const recent =
+      source.page === 1 && deps.fetchRecentHive
+        ? deps.fetchRecentHive().catch(() => [] as P[])
+        : Promise.resolve([] as P[]);
     try {
       const { posts, hasNextPage } = await deps.fetchApiPage(source.page, PROFILE_PAGE_SIZE);
       return {
-        posts: posts.map(apiSnapToPost),
+        posts: mergeRecent(posts.map(apiSnapToPost), await recent),
         next: { kind: "api", page: source.page + 1 },
         done: !hasNextPage,
       };

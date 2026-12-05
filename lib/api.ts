@@ -67,15 +67,27 @@ export async function fetchAuthorFeedPage(
   timeoutMs = 10_000
 ): Promise<{ posts: Post[]; hasNextPage: boolean }> {
   const url = `${API_BASE_URL}/feed?author=${encodeURIComponent(author)}&page=${page}&limit=${limit}`;
-  const response = await fetchWithRetry(url, 2, timeoutMs);
-  const data: ApiResponse<Post[]> & { pagination?: { hasNextPage?: boolean } } = await response.json();
-  if (!data.success || !Array.isArray(data.data)) {
-    throw new Error(`Feed page ${page} of ${author} failed to load`);
-  }
-  return {
-    posts: dedupeVotes(data.data),
-    hasNextPage: data.pagination?.hasNextPage ?? data.data.length === limit,
+  const load = async () => {
+    const response = await fetchWithRetry(url, 2, timeoutMs);
+    const data: ApiResponse<Post[]> & { pagination?: { hasNextPage?: boolean } } = await response.json();
+    if (!data.success || !Array.isArray(data.data)) {
+      throw new Error(`Feed page ${page} of ${author} failed to load`);
+    }
+    return {
+      posts: dedupeVotes(data.data),
+      hasNextPage: data.pagination?.hasNextPage ?? data.data.length === limit,
+    };
   };
+  // fetchWithRetry's timeout stops at the headers; this one covers the body too.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Feed page ${page} of ${author} timed out`)), timeoutMs);
+  });
+  try {
+    return await Promise.race([load(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function dedupeVotes(posts: Post[]): Post[] {

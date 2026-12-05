@@ -4,6 +4,7 @@ import {
   apiSnapToPost,
   firstProfilePage,
   loadProfilePage,
+  mergeRecent,
   PROFILE_PAGE_SIZE,
   type ProfilePageDeps,
 } from "../profile-posts";
@@ -88,4 +89,56 @@ test("an empty first page is an empty profile, not a failure", async () => {
   const page = await loadProfilePage(firstProfilePage(), d);
   assert.deepEqual(page.posts, []);
   assert.equal(page.done, true);
+});
+
+// The API's page 1 is cached for minutes; the Hive batch has what was just posted.
+const cached = [
+  { permlink: "b", created: "2026-12-03T10:00:00.000Z" },
+  { permlink: "a", created: "2026-12-02T10:00:00.000Z" },
+];
+const recentHive = [
+  { permlink: "new", created: "2026-12-04T09:00:00" },
+  { permlink: "b", created: "2026-12-03T10:00:00" },
+];
+
+test("merges the snaps Hive has and the cached API page lacks, newest first", () => {
+  const merged = mergeRecent(cached, recentHive);
+  assert.deepEqual(merged.map((p) => p.permlink), ["new", "b", "a"]);
+  // The API copy of a post both have is the one kept.
+  assert.equal(merged[1], cached[0]);
+  assert.equal(mergeRecent(cached, []), cached);
+  assert.deepEqual(mergeRecent([], recentHive).map((p) => p.permlink), ["new", "b"]);
+});
+
+test("own profile: page 1 merges the recent Hive batch, later pages do not ask for it", async () => {
+  let recentCalls = 0;
+  const d: ProfilePageDeps<any> = {
+    fetchApiPage: async (page) => ({ posts: page === 1 ? cached : [], hasNextPage: page === 1 }),
+    fetchHivePage: async () => assert.fail("no Hive scan when the API answers"),
+    fetchRecentHive: async () => (recentCalls++, recentHive),
+  };
+  const first = await loadProfilePage(firstProfilePage(), d);
+  assert.deepEqual(first.posts.map((p) => p.permlink), ["new", "b", "a"]);
+  await loadProfilePage(first.next, d);
+  assert.equal(recentCalls, 1);
+});
+
+test("own profile: an empty cached page 1 still shows the snap just posted", async () => {
+  const d: ProfilePageDeps<any> = {
+    fetchApiPage: async () => ({ posts: [], hasNextPage: false }),
+    fetchHivePage: async () => assert.fail("no Hive scan when the API answers"),
+    fetchRecentHive: async () => recentHive.slice(0, 1),
+  };
+  const page = await loadProfilePage(firstProfilePage(), d);
+  assert.deepEqual(page.posts.map((p) => p.permlink), ["new"]);
+});
+
+test("own profile: the recent Hive batch failing leaves the API page as is", async () => {
+  const d: ProfilePageDeps<any> = {
+    fetchApiPage: async () => ({ posts: cached, hasNextPage: false }),
+    fetchHivePage: async () => assert.fail("no Hive scan when the API answers"),
+    fetchRecentHive: async () => { throw new Error("node down"); },
+  };
+  const page = await loadProfilePage(firstProfilePage(), d);
+  assert.deepEqual(page.posts.map((p) => p.permlink), ["b", "a"]);
 });

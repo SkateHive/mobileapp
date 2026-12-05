@@ -11,7 +11,7 @@ interface LastPostInfo {
   permlink: string;
 }
 
-export function useUserComments(username: string | null) {
+export function useUserComments(username: string | null, isOwnProfile = false) {
   const lastPostRef = useRef<LastPostInfo | null>(null);
   const sourceRef = useRef<ProfileSource>(firstProfilePage());
   const fetchedPermlinksRef = useRef<Set<string>>(new Set());
@@ -51,10 +51,18 @@ export function useUserComments(username: string | null) {
     const page = await loadProfilePage(source, {
       fetchApiPage: (p, limit) => fetchAuthorFeedPage(username, p, limit, API_TIMEOUT_MS),
       fetchHivePage: getHiveComments,
+      fetchRecentHive: isOwnProfile ? getRecentHiveSnaps : undefined,
     });
     // Unless a username change or refresh reset it meanwhile.
     if (sourceRef.current === source) sourceRef.current = page.next;
     return page;
+  }
+
+  // The snaps among the user's latest 20 Hive comments (own profile, page 1)
+  async function getRecentHiveSnaps(): Promise<any[]> {
+    if (!username) return [];
+    const result = await getUserComments(username, 'comments', 20);
+    return filterCommentsByTag(filterByParentAuthor(result, SNAPS_CONTAINER_AUTHOR), COMMUNITY_TAG);
   }
 
   // Fetch a batch of user posts from their Hive comment history
