@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getUserComments, isMissingAccountError, SNAPS_CONTAINER_AUTHOR, COMMUNITY_TAG } from '../hive-utils';
+import { fetchAuthorFeedPage } from '../api';
+import { loadProfilePage, firstProfilePage, type ProfileSource } from '../profile-posts';
+
+// The author feed answers in under a second; past this, the Hive scan is faster.
+const API_TIMEOUT_MS = 5_000;
 
 interface LastPostInfo {
   author: string;
@@ -8,6 +13,7 @@ interface LastPostInfo {
 
 export function useUserComments(username: string | null) {
   const lastPostRef = useRef<LastPostInfo | null>(null);
+  const sourceRef = useRef<ProfileSource>(firstProfilePage());
   const fetchedPermlinksRef = useRef<Set<string>>(new Set());
   const prevUsernameRef = useRef<string | null>(null);
 
@@ -38,8 +44,21 @@ export function useUserComments(username: string | null) {
     });
   }
 
-  // Fetch a batch of user posts
-  async function getMoreUserComments(): Promise<any[]> {
+  // Fetch the next page: the SkateHive API, or the Hive history scan when it failed
+  async function getMoreUserComments(): Promise<{ posts: any[]; done: boolean }> {
+    if (!username || username === 'SPECTATOR') return { posts: [], done: true };
+    const source = sourceRef.current;
+    const page = await loadProfilePage(source, {
+      fetchApiPage: (p, limit) => fetchAuthorFeedPage(username, p, limit, API_TIMEOUT_MS),
+      fetchHivePage: getHiveComments,
+    });
+    // Unless a username change or refresh reset it meanwhile.
+    if (sourceRef.current === source) sourceRef.current = page.next;
+    return page;
+  }
+
+  // Fetch a batch of user posts from their Hive comment history
+  async function getHiveComments(): Promise<any[]> {
     if (!username || username === 'SPECTATOR') return [];
 
     const pageSize = 10;
@@ -110,6 +129,7 @@ export function useUserComments(username: string | null) {
     if (prevUsernameRef.current !== username) {
       prevUsernameRef.current = username;
       lastPostRef.current = null;
+      sourceRef.current = firstProfilePage();
       fetchedPermlinksRef.current = new Set();
       setPosts([]);
       setHasMore(true);
@@ -131,8 +151,9 @@ export function useUserComments(username: string | null) {
     const fetchPosts = async () => {
       setIsLoading(true);
       try {
-        const newPosts = await getMoreUserComments();
+        const { posts: newPosts, done } = await getMoreUserComments();
         if (cancelled) return;
+        if (done) setHasMore(false);
 
         setPosts((prevPosts) => {
           const existingPermlinks = new Set(prevPosts.map((p) => p.permlink));
@@ -147,8 +168,8 @@ export function useUserComments(username: string | null) {
           return updated.length > 500 ? updated.slice(-500) : updated;
         });
       } catch (err) {
-        console.error('Error in fetchPosts:', err);
-        if (!cancelled) setHasMore(false);
+        // A later API page failed: keep hasMore so the next scroll retries it.
+        console.warn('Error in fetchPosts:', err);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -170,6 +191,7 @@ export function useUserComments(username: string | null) {
   const refresh = useCallback(() => {
     if (username && username !== 'SPECTATOR') {
       lastPostRef.current = null;
+      sourceRef.current = firstProfilePage();
       fetchedPermlinksRef.current = new Set();
       setPosts([]);
       setHasMore(true);

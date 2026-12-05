@@ -56,6 +56,28 @@ export async function fetchFeedPage(page = 1, limit = 10, timeoutMs = 10_000): P
   return dedupeVotes(data.data);
 }
 
+/**
+ * One page of a user's snaps, newest first, from the feed's author filter.
+ * Throws when it can't be loaded, like fetchFeedPage.
+ */
+export async function fetchAuthorFeedPage(
+  author: string,
+  page: number,
+  limit: number,
+  timeoutMs = 10_000
+): Promise<{ posts: Post[]; hasNextPage: boolean }> {
+  const url = `${API_BASE_URL}/feed?author=${encodeURIComponent(author)}&page=${page}&limit=${limit}`;
+  const response = await fetchWithRetry(url, 2, timeoutMs);
+  const data: ApiResponse<Post[]> & { pagination?: { hasNextPage?: boolean } } = await response.json();
+  if (!data.success || !Array.isArray(data.data)) {
+    throw new Error(`Feed page ${page} of ${author} failed to load`);
+  }
+  return {
+    posts: dedupeVotes(data.data),
+    hasNextPage: data.pagination?.hasNextPage ?? data.data.length === limit,
+  };
+}
+
 function dedupeVotes(posts: Post[]): Post[] {
   return posts.map((post: Post) => {
     if (post.votes && Array.isArray(post.votes)) {
