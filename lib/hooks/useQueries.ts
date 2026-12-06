@@ -116,7 +116,7 @@ const realDeps: VideoFeedDeps = {
 async function fetchVideosEndpointPage(page: number, deps: VideoFeedDeps): Promise<VideoFeedPage | null> {
   const result = await deps.getVideoFeed(page, VIDEO_PAGE_SIZE);
   if (!result) return null;
-  const mapped = result.data.filter(entry => !isPrivatePost(entry)).map((entry: any) => ({
+  const mapped = result.data.filter((entry: Post) => !isPrivatePost(entry)).map((entry: any) => ({
     ...entry,
     username: entry.author,
   }));
