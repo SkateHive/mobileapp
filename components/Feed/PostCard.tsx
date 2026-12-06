@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { PrivatePostCard, openPrivatePage } from "./PrivatePost";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { HIVE_AVATAR_URL } from "~/lib/constants";
 import { useSoftPostOverlay } from "~/lib/userbase/soft-post-context";
@@ -85,6 +87,8 @@ interface PostCardProps {
 
 export const PostCard = React.memo(
   ({ post, currentUsername, onOpenFullConversation }: PostCardProps) => {
+    const locked = isPrivatePost(post);
+    const body = locked ? "" : post.body;
     // Mask the shared @skateuser account with the real (email/lite) author.
     const softOverlay = useSoftPostOverlay(post.author, post.permlink);
     const displayAuthor = softOverlay?.handle || post.author;
@@ -139,11 +143,11 @@ export const PostCard = React.memo(
     const { showToast } = useToast();
 
     // Memoize media extraction
-    const media = useMemo(() => extractMediaFromBody(post.body), [post.body]);
+    const media = useMemo(() => extractMediaFromBody(body), [body]);
 
     // Spot posts get a rich, tappable location header instead of the raw
     // "Spot Name:" / "🌐 lat, lng (address)" text lines.
-    const spot = useMemo(() => parseSpotBody(post.body), [post.body]);
+    const spot = useMemo(() => parseSpotBody(body), [body]);
 
     // Extract thumbnail for video posts from json_metadata
     const videoThumbnailUrl = useMemo(() => {
@@ -164,7 +168,7 @@ export const PostCard = React.memo(
     const postContent = useMemo(() => {
       // For spot posts, drop the parsed header lines (name + coords) — they're
       // rendered by SpotLocationLine — and keep only the description + media.
-      let content = spot ? spot.rest : post.body;
+      let content = spot ? spot.rest : body;
       // Remove iframes (multiline) and images
       content = content.replace(
         /<iframe[\s\S]*?<\/iframe>|!\[.*?\]\(.*?\)/gi,
@@ -173,7 +177,7 @@ export const PostCard = React.memo(
       // Remove plain video URLs (YouTube and Odysee)
       content = removeVideoLinksFromBody(content);
       return content.trim();
-    }, [post.body, spot]);
+    }, [body, spot]);
 
     // Memoize formatted date
     const formattedDate = useMemo(() => {
@@ -283,14 +287,10 @@ export const PostCard = React.memo(
     };
 
     const handleConversationPress = () => {
-      if (onOpenFullConversation) {
-        onOpenFullConversation(post);
-      } else {
-        setIsFullConversationVisible(true);
+      if (locked) {
+        openPrivatePage("/post/" + encodeURIComponent(post.author) + "/" + encodeURIComponent(post.permlink));
+        return;
       }
-    };
-
-    const handleBodyPress = () => {
       if (onOpenFullConversation) {
         onOpenFullConversation(post);
       } else {
@@ -431,13 +431,13 @@ export const PostCard = React.memo(
           )}
 
           {/* Content */}
-          <Pressable onPress={handleBodyPress}>
+          {locked ? <PrivatePostCard post={post} /> : <Pressable onPress={handleConversationPress}>
             {postContent !== "" && (
               <View style={styles.contentContainer}>
                 <EnhancedMarkdownRenderer content={postContent} />
               </View>
             )}
-          </Pressable>
+          </Pressable>}
 
           {/* Media - outside Pressable so clicks don't open conversation */}
           {media.length > 0 && (

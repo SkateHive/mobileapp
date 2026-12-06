@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { PrivatePostCard } from "./PrivatePost";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -512,6 +514,18 @@ export function ImmersivePostViewer({
 
   const renderItem = useCallback(
     ({ item, index }: { item: any; index: number }) => {
+      if (isPrivatePost(item)) {
+        return (
+          <View style={{ width, height, justifyContent: "center" }}>
+            <PrivatePostCard post={item} />
+            <SafeAreaView edges={["top"]} style={styles.topBar} pointerEvents="box-none">
+              <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} hitSlop={12}>
+                <Ionicons name="close" size={26} color="#fff" />
+              </Pressable>
+            </SafeAreaView>
+          </View>
+        );
+      }
       const key = postKey(item);
       return (
         <ImmersivePostItem
