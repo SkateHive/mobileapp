@@ -266,7 +266,7 @@ export default function ProfileScreen() {
 
   // Filter posts to only those with media for the grid view
   const gridPosts = useMemo(() =>
-    visiblePosts.filter(postHasMedia),
+    visiblePosts.filter(post => isPrivatePost(post) || postHasMedia(post)),
     [visiblePosts, postHasMedia]
   );
 

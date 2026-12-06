@@ -1,12 +1,14 @@
 export type ChainPost = {author: string; permlink: string; parent_author?: string; parent_permlink?: string;
-  body?: string; json_metadata?: unknown; root_author?: string; root_permlink?: string};
+  body?: string; json_metadata?: unknown; post_json_metadata?: unknown; root_author?: string; root_permlink?: string};
 
-export function isPrivatePost(post: Pick<ChainPost, "body" | "json_metadata">) {
+export function isPrivatePost(post: Pick<ChainPost, "body" | "json_metadata" | "post_json_metadata">) {
   if (post.body?.startsWith("skatehive:encrypted:v1:")) return true;
-  try {
-    const meta = typeof post.json_metadata === "string" ? JSON.parse(post.json_metadata) : post.json_metadata;
-    return !!(meta && typeof meta === "object" && "encrypted" in meta && meta.encrypted);
-  } catch { return false; }
+  return [post.json_metadata, post.post_json_metadata].some(value => {
+    try {
+      const meta = typeof value === "string" ? JSON.parse(value) : value;
+      return !!(meta && typeof meta === "object" && "encrypted" in meta && meta.encrypted);
+    } catch { return false; }
+  });
 }
 
 // Follow the parent chain so a link to a plaintext reply under a locked Snap

@@ -388,7 +388,7 @@ export default function CreatePost() {
         </Pressable>
         {session && session.kind !== "userbase" && canPost(session) && username && (
           <Pressable accessibilityRole="button" style={styles.pickButton} onPress={() =>
-            openPrivatePage(`/private-magposts/index.html?kind=snaps&author=${encodeURIComponent(username)}`)}>
+            openPrivatePage(`/settings/post-privacy?kind=snaps&author=${encodeURIComponent(username)}`)}>
             <Text style={styles.pickButtonText}>{t("private.manage")}</Text>
           </Pressable>
         )}

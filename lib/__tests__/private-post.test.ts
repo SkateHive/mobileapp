@@ -20,3 +20,8 @@ test("an unavailable or mismatched parent cannot expose a thread", async () => {
   await assert.rejects(privateAncestor("xvlad", "snap", async () => null));
   await assert.rejects(privateAncestor("xvlad", "snap", async () => ({author:"someone", permlink:"snap"})));
 });
+
+test("feed metadata keeps a post private even when the other metadata field is malformed", () => {
+  assert.equal(isPrivatePost({ json_metadata: "{", post_json_metadata: { encrypted: { v: 1 } } }), true);
+  assert.equal(isPrivatePost({ post_json_metadata: '{"tags":["skate"]}' }), false);
+});
