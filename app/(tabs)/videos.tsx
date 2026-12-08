@@ -119,7 +119,9 @@ const VideoItem = React.memo(function VideoItem({
   // is aggressive, so far items keep the default there too.
   useEffect(() => {
     if (Platform.OS === "android") {
-      setAndroidBuffer(player, isActive ? "active" : isNeighbor ? "neighbor" : "idle");
+      // Out of the tab, the clip kept for coming back only needs the next swipe's
+      // few seconds: 24 MB parked in the Java heap is what #100 ran out of.
+      setAndroidBuffer(player, isActive && isFocused ? "active" : isActive || isNeighbor ? "neighbor" : "idle");
       return;
     }
     try {
@@ -131,7 +133,7 @@ const VideoItem = React.memo(function VideoItem({
     } catch {
       // Player already released during a fast scroll.
     }
-  }, [isActive, isNeighbor, player]);
+  }, [isActive, isNeighbor, isFocused, player]);
 
   // Track when video actually starts playing — depends only on player to avoid duplicate subscriptions
   useEffect(() => {
