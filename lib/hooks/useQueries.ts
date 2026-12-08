@@ -1,3 +1,4 @@
+import { isPrivatePost } from "~/lib/private-post";
 import { useEffect, useMemo } from 'react';
 import { useQuery, useInfiniteQuery, infiniteQueryOptions, QueryClient } from '@tanstack/react-query';
 import {
@@ -43,6 +44,7 @@ const VIDEO_FEED_STALE_TIME = 1000 * 60 * 1; // 1 minute (API caches for 60s)
 function extractVideosFromFeed(posts: Post[]): VideoPost[] {
   const videoList: VideoPost[] = [];
   posts.forEach((post: Post) => {
+    if (isPrivatePost(post)) return;
     const media = extractMediaFromBody(post.body);
     const videoMedia = media.filter((m) => m.type === 'video');
     const rawPost = post as any;
@@ -114,7 +116,7 @@ const realDeps: VideoFeedDeps = {
 async function fetchVideosEndpointPage(page: number, deps: VideoFeedDeps): Promise<VideoFeedPage | null> {
   const result = await deps.getVideoFeed(page, VIDEO_PAGE_SIZE);
   if (!result) return null;
-  const mapped = result.data.map((entry: any) => ({
+  const mapped = result.data.filter((entry: Post) => !isPrivatePost(entry)).map((entry: any) => ({
     ...entry,
     username: entry.author,
   }));

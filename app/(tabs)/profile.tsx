@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { privateCover } from "~/components/Feed/PrivatePost";
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
   View,
@@ -267,7 +269,7 @@ export default function ProfileScreen() {
 
   // Filter posts to only those with media for the grid view
   const gridPosts = useMemo(() =>
-    visiblePosts.filter(postHasMedia),
+    visiblePosts.filter(post => isPrivatePost(post) || postHasMedia(post)),
     [visiblePosts, postHasMedia]
   );
 
@@ -344,6 +346,11 @@ export default function ProfileScreen() {
   }, []);
 
   const renderGridItem = useCallback(({ item, index }: { item: any; index: number }) => {
+    if (isPrivatePost(item)) return (
+      <Pressable accessibilityLabel={t("private.title")} onPress={() => openViewerAt(index)} style={[styles.gridTile, { width:tileSize, height:tileSize }]}>
+        <Image source={privateCover} style={{width:"100%",height:"100%"}} />
+      </Pressable>
+    );
     if (!item?.body) {
       return <View style={[styles.gridTile, { width: tileSize, height: tileSize }]} />;
     }

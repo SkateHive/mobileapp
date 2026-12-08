@@ -66,7 +66,9 @@ export async function fetchAuthorFeedPage(
   limit: number,
   timeoutMs = 10_000
 ): Promise<{ posts: Post[]; hasNextPage: boolean }> {
-  const url = `${API_BASE_URL}/feed?author=${encodeURIComponent(author)}&page=${page}&limit=${limit}`;
+  // Same URL as the web profile (author lowercased, then limit, then page), so both
+  // share one CDN cache entry: a different order or case is a separate, billed miss.
+  const url = `${API_BASE_URL}/feed?author=${encodeURIComponent(author.toLowerCase())}&limit=${limit}&page=${page}`;
   const load = async () => {
     const response = await fetchWithRetry(url, 2, timeoutMs);
     const data: ApiResponse<Post[]> & { pagination?: { hasNextPage?: boolean } } = await response.json();

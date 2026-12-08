@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { PrivatePostCard } from "./PrivatePost";
 import React, { useState } from 'react';
 import {
   View,
@@ -56,7 +58,11 @@ interface ConversationReplyProps {
   onReplySuccess?: (newReply: Discussion) => void;
 }
 
-export function ConversationReply({ 
+export function ConversationReply(props: ConversationReplyProps) {
+  return isPrivatePost(props.post) ? <PrivatePostCard post={props.post} /> : <PublicReply {...props} />;
+}
+
+function PublicReply({
   post, 
   currentUsername, 
   depth = 0,
