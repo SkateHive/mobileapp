@@ -1,3 +1,5 @@
+import { isPrivatePost } from "~/lib/private-post";
+import { PrivatePostCard, openPrivatePage } from "./PrivatePost";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { HIVE_AVATAR_URL } from "~/lib/constants";
 import { useSoftPostOverlay } from "~/lib/userbase/soft-post-context";
@@ -18,7 +20,7 @@ import { router } from "expo-router";
 import { canPost, castVote, submitReport } from "~/lib/posting";
 import { useAuth } from "~/lib/auth-provider";
 import { useVoteValue } from "~/lib/hooks/useVoteValue";
-import { useViewportTracker } from "~/lib/ViewportTracker";
+import { useIsItemVisible } from "~/lib/ViewportTracker";
 import { Text } from "../ui/text";
 import { VotingSlider } from "../ui/VotingSlider";
 import { CoachTip } from "~/components/onboarding/Coach";
@@ -85,6 +87,8 @@ interface PostCardProps {
 
 export const PostCard = React.memo(
   ({ post, currentUsername, onOpenFullConversation }: PostCardProps) => {
+    const locked = isPrivatePost(post);
+    const body = locked ? "" : post.body;
     // Mask the shared @skateuser account with the real (email/lite) author.
     const softOverlay = useSoftPostOverlay(post.author, post.permlink);
     const displayAuthor = softOverlay?.handle || post.author;
@@ -92,8 +96,6 @@ export const PostCard = React.memo(
     const { session, followingList, updateUserRelationship } = useAuth();
     const { estimateVoteValue, isLoading: isVoteValueLoading } =
       useVoteValue(currentUsername);
-    const { isItemVisible, registerItem, unregisterItem } =
-      useViewportTracker();
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
     const [isVoting, setIsVoting] = useState(false);
@@ -110,20 +112,13 @@ export const PostCard = React.memo(
     const [reportAdditionalInfo, setReportAdditionalInfo] = useState("");
     const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
-    // Register/unregister with viewport tracker
-    useEffect(() => {
-      registerItem(post.permlink);
-      return () => unregisterItem(post.permlink);
-    }, [post.permlink, registerItem, unregisterItem]);
-
     // Check if this post is currently visible
-    const isVisible = isItemVisible(post.permlink);
+    const isVisible = useIsItemVisible(post.permlink);
 
     // Only computed once on mount (useState ignores the initializer on subsequent renders)
-    const [voteCount, setVoteCount] = useState(() =>
-      Array.isArray(post.active_votes)
-        ? post.active_votes.filter((vote: any) => vote.weight > 0).length
-        : 0,
+    // Same rule as the sync below: bridge votes carry rshares but no weight.
+    const [voteCount, setVoteCount] = useState(
+      () => resolveVoteState({}, post, currentUsername).voteCount,
     );
 
     const voteOverrides = useVoteOverrides();
@@ -148,11 +143,11 @@ export const PostCard = React.memo(
     const { showToast } = useToast();
 
     // Memoize media extraction
-    const media = useMemo(() => extractMediaFromBody(post.body), [post.body]);
+    const media = useMemo(() => extractMediaFromBody(body), [body]);
 
     // Spot posts get a rich, tappable location header instead of the raw
     // "Spot Name:" / "🌐 lat, lng (address)" text lines.
-    const spot = useMemo(() => parseSpotBody(post.body), [post.body]);
+    const spot = useMemo(() => parseSpotBody(body), [body]);
 
     // Extract thumbnail for video posts from json_metadata
     const videoThumbnailUrl = useMemo(() => {
@@ -173,7 +168,7 @@ export const PostCard = React.memo(
     const postContent = useMemo(() => {
       // For spot posts, drop the parsed header lines (name + coords) — they're
       // rendered by SpotLocationLine — and keep only the description + media.
-      let content = spot ? spot.rest : post.body;
+      let content = spot ? spot.rest : body;
       // Remove iframes (multiline) and images
       content = content.replace(
         /<iframe[\s\S]*?<\/iframe>|!\[.*?\]\(.*?\)/gi,
@@ -182,7 +177,7 @@ export const PostCard = React.memo(
       // Remove plain video URLs (YouTube and Odysee)
       content = removeVideoLinksFromBody(content);
       return content.trim();
-    }, [post.body, spot]);
+    }, [body, spot]);
 
     // Memoize formatted date
     const formattedDate = useMemo(() => {
@@ -292,14 +287,10 @@ export const PostCard = React.memo(
     };
 
     const handleConversationPress = () => {
-      if (onOpenFullConversation) {
-        onOpenFullConversation(post);
-      } else {
-        setIsFullConversationVisible(true);
+      if (locked) {
+        openPrivatePage("/post/" + encodeURIComponent(post.author) + "/" + encodeURIComponent(post.permlink));
+        return;
       }
-    };
-
-    const handleBodyPress = () => {
       if (onOpenFullConversation) {
         onOpenFullConversation(post);
       } else {
@@ -440,13 +431,13 @@ export const PostCard = React.memo(
           )}
 
           {/* Content */}
-          <Pressable onPress={handleBodyPress}>
+          {locked ? <PrivatePostCard post={post} /> : <Pressable onPress={handleConversationPress}>
             {postContent !== "" && (
               <View style={styles.contentContainer}>
                 <EnhancedMarkdownRenderer content={postContent} />
               </View>
             )}
-          </Pressable>
+          </Pressable>}
 
           {/* Media - outside Pressable so clicks don't open conversation */}
           {media.length > 0 && (

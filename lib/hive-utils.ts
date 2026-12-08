@@ -1,6 +1,7 @@
 import { Client, Comment, PrivateKey, Discussion, PublicKey } from '@hiveio/dhive';
 import CryptoJS from 'crypto-js';
 import { t } from '~/lib/i18n';
+import { isReadAt } from '~/lib/notifications/last-read';
 import { 
   SNAPS_CONTAINER_AUTHOR as ENV_SNAPS_CONTAINER_AUTHOR,
   SNAPS_PAGE_MIN_SIZE as ENV_SNAPS_PAGE_MIN_SIZE,
@@ -12,18 +13,23 @@ import {
 // --- HIVE CONSTANTS (from .env) ---
 export const SNAPS_CONTAINER_AUTHOR = ENV_SNAPS_CONTAINER_AUTHOR || 'peak.snaps';
 export const SNAPS_PAGE_MIN_SIZE = Number(ENV_SNAPS_PAGE_MIN_SIZE) || 10;
-export const SNAPS_CONTAINER_FETCH_LIMIT = Number(ENV_SNAPS_CONTAINER_FETCH_LIMIT) || 3;
+export const SNAPS_CONTAINER_FETCH_LIMIT = Number(ENV_SNAPS_CONTAINER_FETCH_LIMIT) || 6;
 export const COMMUNITY_TAG = ENV_COMMUNITY_TAG || 'hive-173115';
 export const MODERATOR_PUBLIC_KEY = ENV_MODERATOR_PUBLIC_KEY;
 
 // --- Hive Client ---
+// Fastest first, as measured on 2026-11-30. deathwing is last: its proxy
+// answers 500 for get_content_replies on snaps containers with ~500+ replies,
+// so every full container failed there first and the feed page came back
+// nearly empty. anyx.io, hive-api.arcange.eu and hive-api.3speak.tv were
+// dropped: they no longer answer at all.
 const HiveClient = new Client([
-  "https://api.deathwing.me",
-  "https://techcoderx.com",
   "https://api.hive.blog",
-  "https://anyx.io",
-  "https://hive-api.arcange.eu",
-  "https://hive-api.3speak.tv",
+  "https://api.syncad.com",
+  "https://techcoderx.com",
+  "https://rpc.mahdiyari.info",
+  "https://api.openhive.network",
+  "https://api.deathwing.me",
 ]);
 
 // Export the client for reuse in other modules
@@ -314,6 +320,14 @@ export async function getContentReplies({
 }
 
 /**
+ * A whole thread in one call: "author/permlink" -> post, root included, each
+ * post listing its replies' keys.
+ */
+export async function getDiscussion(author: string, permlink: string): Promise<Record<string, any>> {
+  return HiveClient.call('bridge', 'get_discussion', { author, permlink });
+}
+
+/**
  * Get a single post/comment content by author and permlink
  */
 export async function getContent(author: string, permlink: string): Promise<Discussion | null> {
@@ -532,28 +546,10 @@ export async function getUserComments(
 
     const posts = await HiveClient.call('bridge', 'get_account_posts', params);
     
-    // Fetch full content for each post to get active_votes data
-    const postsWithVotes = await Promise.all(
-      (posts || []).map(async (post: any) => {
-        try {
-          const fullContent = await getContent(post.author, post.permlink);
-          if (fullContent) {
-            // Merge the bridge data with full content data (including active_votes)
-            return {
-              ...post,
-              active_votes: fullContent.active_votes || [],
-              net_votes: fullContent.net_votes || 0,
-            };
-          }
-          return post;
-        } catch (error) {
-          console.error(`Error fetching full content for ${post.author}/${post.permlink}:`, error);
-          return post;
-        }
-      })
-    );
-    
-    return postsWithVotes;
+    // Bridge posts already carry active_votes with signed rshares, which is
+    // what the vote state and moderation read; fetching each post again with
+    // get_content cost one extra RPC call per post (~125 calls per profile).
+    return posts || [];
   } catch (error) {
     // Callers decide what a missing account means; it is not worth a log line.
     if (!isMissingAccountError(error)) {
@@ -837,6 +833,21 @@ export async function findLastNotificationsReset(
 }
 
 /**
+ * Date up to which the user has read their notifications. Hivemind keeps it, so
+ * one bridge call replaces the account-history scan (~1 s, up to 5 calls). The
+ * scan stays as the fallback when the bridge call fails.
+ */
+async function getLastReadDate(username: string): Promise<string> {
+  try {
+    const result = await HiveClient.call('bridge', 'unread_notifications', { account: username });
+    if (typeof result?.lastread === 'string') return result.lastread;
+  } catch (error) {
+    console.warn('bridge.unread_notifications failed, scanning account history:', error);
+  }
+  return findLastNotificationsReset(username);
+}
+
+/**
  * Fetch ALL notifications for a user with pagination support
  * @param username - Hive username
  * @param limit - Number of notifications to fetch (default 100)
@@ -866,12 +877,12 @@ export async function fetchAllNotifications(
     }
     
     // Get the last read date to determine which notifications are read
-    const lastDate = await findLastNotificationsReset(username);
+    const lastDate = await getLastReadDate(username);
     
     // Mark notifications as read or unread based on their date
     const notificationsWithReadStatus = notifications.map(notification => ({
       ...notification,
-      isRead: lastDate ? notification.date <= lastDate : false
+      isRead: isReadAt(notification.date, lastDate)
     }));
     
     return notificationsWithReadStatus;
@@ -898,14 +909,11 @@ export async function fetchNewNotifications(username: string): Promise<HiveNotif
       return [];
     }
     
-    const lastDate = await findLastNotificationsReset(username);
+    const lastDate = await getLastReadDate(username);
     
-    if (lastDate) {
-      const filteredNotifications = notifications.filter(notification => notification.date > lastDate);
-      return filteredNotifications.map(n => ({ ...n, isRead: false }));
-    } else {
-      return notifications.map(n => ({ ...n, isRead: false }));
-    }
+    return notifications
+      .filter(notification => !isReadAt(notification.date, lastDate))
+      .map(n => ({ ...n, isRead: false }));
   } catch (error) {
     console.error('Error fetching notifications:', error);
     return [];
