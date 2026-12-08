@@ -119,8 +119,9 @@ const VideoItem = React.memo(function VideoItem({
   // is aggressive, so far items keep the default there too.
   useEffect(() => {
     if (Platform.OS === "android") {
-      // Out of the tab, the clip kept for coming back only needs the next swipe's
-      // few seconds: 24 MB parked in the Java heap is what #100 ran out of.
+      // Out of the tab, the kept clip drops to the neighbor cap so it stops buffering
+      // ahead. What it already downloaded stays (ExoPlayer only trims free memory),
+      // so this caps the growth; it does not hand back the heap #100 ran out of.
       setAndroidBuffer(player, isActive && isFocused ? "active" : isActive || isNeighbor ? "neighbor" : "idle");
       return;
     }
