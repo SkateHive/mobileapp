@@ -183,6 +183,14 @@ QueryClientProvider
     the `aps-environment` push entitlement. The App ID would then need Push
     Notifications, and a free personal team could not sign the dev client.
 
+11. **Never swap one Modal for another while it is being presented (iOS):** a Modal
+    presents from the tab screen's view controller, and iOS ignores a dismiss that
+    arrives during the presentation animation. Unmounting a Modal mid-animation can
+    leave its view controller presented, empty and invisible, swallowing every touch
+    on that screen while the tab bar keeps working (the feed lock fixed in #135).
+    Keep one Modal and swap its content instead, as `FullConversationDrawer` does
+    with the private-post check (`ThreadGate` renders inside the drawer's Modal).
+
 ## Environment Setup
 
 ```bash
