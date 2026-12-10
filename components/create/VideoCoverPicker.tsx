@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -31,6 +31,8 @@ interface VideoCoverPickerProps {
   /** True while a cover file is still being written, so the caller can hold off. */
   onPendingChange?: (pending: boolean) => void;
   disabled?: boolean;
+  /** False while the picker is hidden behind another step, so the preview stops playing. */
+  active?: boolean;
 }
 
 /**
@@ -51,9 +53,13 @@ export function VideoCoverPicker({
   onSelect,
   onPendingChange,
   disabled,
+  active = true,
 }: VideoCoverPickerProps) {
   const [strip, setStrip] = useState<VideoThumbnail[]>([]);
   const [isWorking, setIsWorking] = useState(true);
+  // The video loops (muted) so the author sees which clip they picked. Touching
+  // the strip stops it on the cover frame; tapping the video toggles it.
+  const [playing, setPlaying] = useState(true);
   const [stripWidth, setStripWidth] = useState(0);
 
   // Only the newest pick may write the cover: a slow extraction from an earlier
@@ -74,7 +80,14 @@ export function VideoCoverPicker({
 
   const player = useVideoPlayer(videoUri, (p) => {
     p.muted = true;
+    p.loop = true;
   });
+
+  // Waits for the strip: generateThumbnailsAsync runs on the same player.
+  useEffect(() => {
+    if (active && playing && !isWorking) player.play();
+    else player.pause();
+  }, [player, active, playing, isWorking]);
 
   // Turn a native thumbnail reference into a file the uploader can read.
   const emit = useCallback(
@@ -117,7 +130,6 @@ export function VideoCoverPicker({
         });
         if (cancelled) return;
         setStrip(thumbs.slice(0, STRIP_FRAMES));
-        player.currentTime = coverTimeAt(0, 1, duration);
         await emit(thumbs[STRIP_FRAMES]);
       } catch {
         if (!cancelled) onSelect(null);
@@ -158,6 +170,13 @@ export function VideoCoverPicker({
     };
   }, [player, emit, onSelect, onPendingChange]);
 
+  // Pauses right away rather than in the effect after the render, so the
+  // seek that follows lands on the cover instead of a frame past it.
+  const stop = useCallback(() => {
+    player.pause();
+    setPlaying(false);
+  }, [player]);
+
   // Frame-accurate: currentTime seeks exactly, unlike seekBy. Drag updates are
   // throttled (force skips that, for the final position).
   const seekTo = useCallback(
@@ -176,6 +195,7 @@ export function VideoCoverPicker({
       const duration = player.duration;
       if (!duration || duration <= 0) return;
       const id = ++pickId.current;
+      stop();
       seekTo(x, true);
       onPendingChange?.(true);
       try {
@@ -191,7 +211,7 @@ export function VideoCoverPicker({
         if (id === pickId.current && !unmounted.current) onPendingChange?.(false);
       }
     },
-    [player, travel, emit, seekTo, onPendingChange]
+    [player, travel, emit, seekTo, stop, onPendingChange]
   );
 
   const step = useCallback(
@@ -217,6 +237,7 @@ export function VideoCoverPicker({
       const next = Math.min(travel, Math.max(0, e.x - CURSOR_WIDTH / 2));
       cursorX.value = next;
       dragStart.value = next;
+      runOnJS(stop)();
       runOnJS(seekTo)(next);
     })
     .onUpdate((e) => {
@@ -243,14 +264,30 @@ export function VideoCoverPicker({
     transform: [{ translateX: cursorX.value }],
   }));
 
+  // Pausing lands on the cover frame, so a stopped preview is always the cover.
+  const togglePreview = useCallback(() => {
+    if (!playing) return setPlaying(true);
+    stop();
+    seekTo(cursorX.value, true);
+  }, [playing, stop, seekTo, cursorX]);
+
   return (
     <View style={styles.root}>
-      <VideoView
-        player={player}
+      <Pressable
         style={styles.video}
-        contentFit="contain"
-        nativeControls={false}
-      />
+        onPress={togglePreview}
+        disabled={isWorking}
+        accessibilityRole="button"
+        accessibilityLabel={t("create.cover.preview_a11y")}
+      >
+        <VideoView
+          player={player}
+          style={styles.videoView}
+          contentFit="contain"
+          nativeControls={false}
+          pointerEvents="none"
+        />
+      </Pressable>
       <View style={styles.container}>
         <Text style={styles.label}>{t("create.cover.label")}</Text>
         {isWorking ? (
@@ -315,6 +352,9 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.lg,
     overflow: "hidden",
     backgroundColor: theme.colors.black,
+  },
+  videoView: {
+    flex: 1,
   },
   strip: {
     flexDirection: "row",
