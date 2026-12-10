@@ -44,7 +44,10 @@
           "pt-PT",
           "es"
         ],
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "$(PRODUCT_BUNDLE_IDENTIFIER).upload.*"
+        ]
       }
     },
     "android": {
