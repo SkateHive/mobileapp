@@ -421,7 +421,7 @@ export default function CreatePost() {
             onSelect={setCoverUri}
             onPendingChange={setCoverPending}
             disabled={isSubmitting}
-            active={step === "edit"}
+            active={isFocused && step === "edit"}
           />
         </View>
       )}

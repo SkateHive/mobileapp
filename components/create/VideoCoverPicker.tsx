@@ -170,6 +170,13 @@ export function VideoCoverPicker({
     };
   }, [player, emit, onSelect, onPendingChange]);
 
+  // Pauses right away rather than in the effect after the render, so the
+  // seek that follows lands on the cover instead of a frame past it.
+  const stop = useCallback(() => {
+    player.pause();
+    setPlaying(false);
+  }, [player]);
+
   // Frame-accurate: currentTime seeks exactly, unlike seekBy. Drag updates are
   // throttled (force skips that, for the final position).
   const seekTo = useCallback(
@@ -188,7 +195,7 @@ export function VideoCoverPicker({
       const duration = player.duration;
       if (!duration || duration <= 0) return;
       const id = ++pickId.current;
-      setPlaying(false);
+      stop();
       seekTo(x, true);
       onPendingChange?.(true);
       try {
@@ -204,7 +211,7 @@ export function VideoCoverPicker({
         if (id === pickId.current && !unmounted.current) onPendingChange?.(false);
       }
     },
-    [player, travel, emit, seekTo, onPendingChange]
+    [player, travel, emit, seekTo, stop, onPendingChange]
   );
 
   const step = useCallback(
@@ -230,7 +237,7 @@ export function VideoCoverPicker({
       const next = Math.min(travel, Math.max(0, e.x - CURSOR_WIDTH / 2));
       cursorX.value = next;
       dragStart.value = next;
-      runOnJS(setPlaying)(false);
+      runOnJS(stop)();
       runOnJS(seekTo)(next);
     })
     .onUpdate((e) => {
@@ -259,9 +266,10 @@ export function VideoCoverPicker({
 
   // Pausing lands on the cover frame, so a stopped preview is always the cover.
   const togglePreview = useCallback(() => {
-    if (playing) seekTo(cursorX.value, true);
-    setPlaying(!playing);
-  }, [playing, seekTo, cursorX]);
+    if (!playing) return setPlaying(true);
+    stop();
+    seekTo(cursorX.value, true);
+  }, [playing, stop, seekTo, cursorX]);
 
   return (
     <View style={styles.root}>
