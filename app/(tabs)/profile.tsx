@@ -198,7 +198,10 @@ export default function ProfileScreen() {
     loadNextPage,
     hasMore,
     refresh: refreshPosts,
-  } = useUserComments(liteWithoutHiveAccount ? null : profileUsername);
+  } = useUserComments(
+    liteWithoutHiveAccount ? null : profileUsername,
+    !!currentUsername && profileUsername === currentUsername
+  );
 
   // Get thumbnail for a post — checks multiple sources
   const getPostThumbnail = useCallback((post: any): string | null => {
