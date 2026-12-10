@@ -37,6 +37,12 @@ public class BackgroundUploadModule: Module {
     // Local notifications only: no remote push, so no aps-environment entitlement.
     // iOS shows the system prompt once; later calls just return the stored answer.
     AsyncFunction("requestNotificationPermission") { (promise: Promise) in
+      // Below iOS 26 the upload stops in the background, so the notification
+      // could never fire; asking would spend the one prompt iOS allows.
+      guard #available(iOS 26.0, *) else {
+        promise.resolve(false)
+        return
+      }
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
         promise.resolve(granted)
       }
@@ -45,6 +51,7 @@ public class BackgroundUploadModule: Module {
     // Shown right away. Without a notification-center delegate iOS does not
     // display it while the app is in the foreground.
     Function("notify") { (title: String, body: String) in
+      guard #available(iOS 26.0, *) else { return }
       let content = UNMutableNotificationContent()
       content.title = title
       content.body = body
