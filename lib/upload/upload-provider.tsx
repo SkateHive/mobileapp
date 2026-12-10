@@ -11,6 +11,13 @@ import { isJobActive, type UploadEvent, type UploadJob } from "./upload-job";
 import { discard, dispatch, getJob, loadPersistedJob, subscribe } from "./upload-store";
 import { classifyError, codedError, runUploadJob } from "./upload-runner";
 import { makeRunnerDeps } from "./upload-legs";
+import { notifyPublished } from "./post-notification";
+import { t } from "~/lib/i18n";
+import {
+  finishBackgroundUpload,
+  setBackgroundUploadProgress,
+  startBackgroundUpload,
+} from "~/modules/background-upload";
 
 const PUBLISHED_CLEAR_MS = 4000;
 
@@ -72,12 +79,17 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     }
 
     runningJobId.current = job.id;
+    // Videos take minutes: on iOS 26+ this keeps the app running in the background.
+    const keepAlive = job.draft.mediaKind === "video";
+    if (keepAlive) startBackgroundUpload(t("upload.background.title"), t("upload.background.subtitle"));
     const emit = (event: UploadEvent): UploadJob | null => {
       if (getJob()?.id !== job.id) return null; // discarded while a leg was in flight
       if (event.type === "failed") {
         return dispatch({ ...event, appActive: AppState.currentState === "active" });
       }
-      return dispatch(event);
+      const next = dispatch(event);
+      if (keepAlive && next) setBackgroundUploadProgress(next.progress);
+      return next;
     };
 
     const onCrossPostResult = (ok: boolean, message: string) => showToast(message, ok ? "success" : "error");
@@ -85,6 +97,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     runUploadJob(job, makeRunnerDeps(s, onCrossPostResult), emit)
       .catch((err) => console.warn("[upload] runner threw", err))
       .finally(() => {
+        if (keepAlive) finishBackgroundUpload(getJob()?.status === "published");
         if (runningJobId.current === job.id) runningJobId.current = null;
         // A run ends in published or failed. If the job is still active, the
         // reducer armed the one-shot foreground retry; run it now.
@@ -114,6 +127,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
     if (job.status === "published" && invalidatedForId.current !== job.id) {
       invalidatedForId.current = job.id;
+      if (AppState.currentState !== "active") notifyPublished();
       queryClient.invalidateQueries({ queryKey: ["feed"] });
       queryClient.invalidateQueries({ queryKey: ["userFeed", job.author] });
       scheduleClear(job.id, PUBLISHED_CLEAR_MS);

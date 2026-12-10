@@ -166,6 +166,21 @@ QueryClientProvider
    target is below iOS 15 (SDWebImage, react-native-svg, react-native-maps), so
    check that the new versions declare 15 or later.
 
+10. **Video uploads in the background (iOS 26+):** `modules/background-upload` wraps
+    `BGContinuedProcessingTask`. `lib/upload/upload-provider.tsx` starts one per video
+    attempt, feeds it the job's progress and finishes it when the run ends. While it
+    runs, iOS keeps the app (and the JS fetch, SSE and Hive publish) alive and shows
+    system progress UI. On expiry or user cancel the task just ends and the existing
+    foreground retry takes over. Below iOS 26 it is a no-op. The identifier is
+    `$(PRODUCT_BUNDLE_IDENTIFIER).upload.*` in `BGTaskSchedulerPermittedIdentifiers`,
+    so it follows any bundle id. Do not replace the fetch with a background
+    `URLSession` (`uploadAsync` BACKGROUND): `/transcode` stays silent for minutes
+    while it transcodes, the session's 60 s timeout fires, and iOS re-sends the video
+    on its own (a duplicate transcode).
+    `expo-notifications` (local "post is live" notification, iOS only) always adds
+    the `aps-environment` push entitlement, even without its plugin listed. The App ID
+    needs the Push Notifications capability, and a free personal team cannot sign it.
+
 ## Environment Setup
 
 ```bash

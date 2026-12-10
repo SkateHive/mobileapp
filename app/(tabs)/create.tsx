@@ -42,6 +42,7 @@ import { InstagramHandleModal } from "~/components/Instagram/InstagramHandleModa
 import { VideoCoverPicker } from "~/components/create/VideoCoverPicker";
 import { isJobActive } from "~/lib/upload/upload-job";
 import { enqueue, UploadBusyError, useUploadJob } from "~/lib/upload/upload-store";
+import { askPostNotificationPermission } from "~/lib/upload/post-notification";
 
 export default function CreatePost() {
   const { username, session } = useAuth();
@@ -267,6 +268,9 @@ export default function CreatePost() {
           // The handle is optional; the server builds a caption without it.
         }
       }
+
+      // Before enqueue: the system prompt would otherwise count as backgrounding the job.
+      if (hasMedia && mediaType === "video") await askPostNotificationPermission();
 
       await enqueue(
         {
