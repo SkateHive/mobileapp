@@ -45,12 +45,16 @@ public class BackgroundUploadModule: Module {
 
   private func finish(success: Bool) {
     #if compiler(>=6.2)
-    if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
-      task.setTaskCompleted(success: success)
+    if #available(iOS 26.0, *) {
+      if let task = task as? BGContinuedProcessingTask {
+        task.setTaskCompleted(success: success)
+      } else if let taskId {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskId)
+      }
     }
     #endif
-    // A task the system has not launched yet is dropped: its handler sees a
-    // different (nil) taskId and completes it at once.
+    // If the system launches a request anyway, its handler sees a different
+    // (nil) taskId and completes it at once.
     task = nil
     taskId = nil
   }

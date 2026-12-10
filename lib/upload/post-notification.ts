@@ -5,7 +5,9 @@ import { t } from "~/lib/i18n";
 
 /** Asked when the user posts a video, the moment the notification is useful. iOS prompts only once. */
 export async function askPostNotificationPermission(): Promise<void> {
-  if (Platform.OS !== "ios") return;
+  // Below iOS 26 the upload stops in the background, so the notification never
+  // fires there; asking would spend the one prompt iOS allows.
+  if (Platform.OS !== "ios" || parseInt(String(Platform.Version), 10) < 26) return;
   try {
     await Notifications.requestPermissionsAsync();
   } catch {

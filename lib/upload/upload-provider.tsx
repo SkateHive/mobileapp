@@ -127,7 +127,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
     if (job.status === "published" && invalidatedForId.current !== job.id) {
       invalidatedForId.current = job.id;
-      if (AppState.currentState !== "active") notifyPublished();
+      if (job.draft.mediaKind === "video" && AppState.currentState !== "active") notifyPublished();
       queryClient.invalidateQueries({ queryKey: ["feed"] });
       queryClient.invalidateQueries({ queryKey: ["userFeed", job.author] });
       scheduleClear(job.id, PUBLISHED_CLEAR_MS);
