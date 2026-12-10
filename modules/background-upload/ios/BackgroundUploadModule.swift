@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UserNotifications
 #if compiler(>=6.2)
 import BackgroundTasks
 #endif
@@ -31,6 +32,25 @@ public class BackgroundUploadModule: Module {
 
     Function("finish") { (success: Bool) in
       DispatchQueue.main.async { self.finish(success: success) }
+    }
+
+    // Local notifications only: no remote push, so no aps-environment entitlement.
+    // iOS shows the system prompt once; later calls just return the stored answer.
+    AsyncFunction("requestNotificationPermission") { (promise: Promise) in
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        promise.resolve(granted)
+      }
+    }
+
+    // Shown right away. Without a notification-center delegate iOS does not
+    // display it while the app is in the foreground.
+    Function("notify") { (title: String, body: String) in
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      content.sound = .default
+      let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+      UNUserNotificationCenter.current().add(request)
     }
   }
 

@@ -5,6 +5,8 @@ interface BackgroundUploadNativeModule {
   start(title: string, subtitle: string): void;
   setProgress(percent: number): void;
   finish(success: boolean): void;
+  requestNotificationPermission(): Promise<boolean>;
+  notify(title: string, body: string): void;
 }
 
 // iOS only (same pattern as widget-bridge). The native side is a no-op below
@@ -29,4 +31,14 @@ export function setBackgroundUploadProgress(percent: number): void {
 
 export function finishBackgroundUpload(success: boolean): void {
   nativeModule?.finish(success);
+}
+
+/** Alert + sound authorization for local notifications (no remote push). */
+export async function requestNotificationPermission(): Promise<boolean> {
+  return (await nativeModule?.requestNotificationPermission()) ?? false;
+}
+
+/** Shows a local notification now (only visible while the app is not in the foreground). */
+export function notify(title: string, body: string): void {
+  nativeModule?.notify(title, body);
 }

@@ -177,9 +177,11 @@ QueryClientProvider
     `URLSession` (`uploadAsync` BACKGROUND): `/transcode` stays silent for minutes
     while it transcodes, the session's 60 s timeout fires, and iOS re-sends the video
     on its own (a duplicate transcode).
-    `expo-notifications` (local "post is live" notification, iOS only) always adds
-    the `aps-environment` push entitlement, even without its plugin listed. The App ID
-    needs the Push Notifications capability, and a free personal team cannot sign it.
+    The same module shows the local "post is live" notification (iOS 26+, video posts,
+    app not in the foreground) through `UNUserNotificationCenter`. Do not add
+    `expo-notifications` for this: Expo auto-applies its plugin, which always adds
+    the `aps-environment` push entitlement. The App ID would then need Push
+    Notifications, and a free personal team could not sign the dev client.
 
 ## Environment Setup
 

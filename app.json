@@ -65,9 +65,7 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.ACTIVITY_RECOGNITION",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECEIVE_BOOT_COMPLETED"
+        "android.permission.READ_MEDIA_AUDIO"
       ],
       "package": "com.skatehive.app",
       "versionCode": 2
@@ -115,7 +113,6 @@
           }
         }
       ],
-      "expo-notifications",
       "./plugins/withAndroidReleaseSigning"
     ],
     "experiments": {
