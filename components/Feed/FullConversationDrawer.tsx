@@ -36,16 +36,12 @@ interface FullConversationDrawerProps {
   partial?: boolean; // when true, drawer occupies 80% height anchored to the bottom
 }
 
-export function FullConversationDrawer(props: FullConversationDrawerProps) {
-  if (!props.visible) return null;
-  return <ThreadGate key={JSON.stringify([props.author,props.permlink])} author={props.author} permlink={props.permlink}
-    fallback={content=><Modal visible onRequestClose={props.onClose} animationType="slide"><View style={{flex:1,justifyContent:"center",backgroundColor:theme.colors.background}}>
-      {content}<Pressable onPress={props.onClose}><Text>{t("common.back")}</Text></Pressable></View></Modal>}>
-    <PublicDrawer {...props} />
-  </ThreadGate>;
-}
-
-function PublicDrawer({
+// One Modal per open, with no native animation: the private-post check renders
+// inside it. Before, a full-screen "slide" Modal was swapped for this one when
+// the check returned. iOS ignores a dismiss that arrives during a presentation
+// animation, so the swap could leave an invisible view controller over the tab
+// screen that swallowed every touch on the feed (the tab bar stayed alive).
+export function FullConversationDrawer({
   visible,
   onClose,
   author,
@@ -53,21 +49,6 @@ function PublicDrawer({
   discussion,
   partial,
 }: FullConversationDrawerProps) {
-  const { username } = useAuth();
-  const insets = useSafeAreaInsets();
-  const { comments, isLoading, error } = useReplies(
-    author,
-    permlink,
-    visible, // Only fetch when visible
-  );
-  // Replies posted from this drawer, shown until the next fetch includes them
-  // (the drawer refetches each time it opens). Same approach as app/conversation.tsx.
-  const [posted, setPosted] = useState<NestedDiscussion[]>([]);
-  useEffect(() => {
-    if (!visible) setPosted([]);
-  }, [visible, author, permlink]);
-  const replies = [...comments, ...posted];
-
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
@@ -105,29 +86,6 @@ function PublicDrawer({
     });
   };
 
-  // Recursive function to render all nested replies as PostCards with only 1 level of indentation
-  const renderNestedReplies = (
-    replies: NestedDiscussion[],
-    depth: number = 0,
-  ): React.ReactElement[] => {
-    return replies.map((reply, index) => (
-      <View key={`${reply.author}/${reply.permlink}-${depth}-${index}`}>
-        {/* Add indentation only for depth > 0 (replies to replies) */}
-        <View style={depth > 0 ? styles.indentedReply : undefined}>
-          {/* Each reply is a full PostCard. PostCard now accepts NestedDiscussion as well as Discussion. */}
-          <PostCard post={reply} currentUsername={username} />
-        </View>
-        {/* Recursively render nested replies - they'll all get the same indentation */}
-        {reply.replies && reply.replies.length > 0 && (
-          <View>{renderNestedReplies(reply.replies, depth + 1)}</View>
-        )}
-
-        {/* Separator between same-level replies */}
-        {index < replies.length - 1 && <View style={styles.separator} />}
-      </View>
-    ));
-  };
-
   if (!visible) return null;
 
   return (
@@ -153,95 +111,161 @@ function PublicDrawer({
             },
           ]}
         >
-          <KeyboardAvoidingView
-            style={styles.keyboardAvoidingView}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            // KeyboardAvoidingView measures itself relative to the drawer, not
-            // the screen, so the partial drawer's distance from the top has to be
-            // passed in, or the composer stays under the keyboard. iOS only: Android
-            // was not reported and resizes the window itself.
-            keyboardVerticalOffset={
-              partial ? (Platform.OS === "ios" ? SCREEN_HEIGHT - PARTIAL_HEIGHT : 0) : insets.top
-            }
-          >
-            {/* Header with safe area padding */}
-            <View style={[styles.headerContainer, { paddingTop: insets.top }]}>
-              <View style={styles.header}>
-                <Pressable onPress={handleClose} style={styles.backButton}>
-                  <Ionicons
-                    name="arrow-back"
-                    size={24}
-                    color={theme.colors.text}
-                  />
-                </Pressable>
-                <Text style={styles.headerTitle}>{t("feed.conversation.title")}</Text>
-                <View style={styles.headerSpacer} />
-              </View>
-            </View>
-
-            {/* Content */}
-            <ScrollView
-              style={styles.content}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Original Post */}
-              {discussion && (
-                <View style={styles.mainPost}>
-                  <PostCard post={discussion} currentUsername={username} />
-                </View>
-              )}
-
-              <View style={styles.divider} />
-
-              {/* All Replies (Recursive) */}
-              {isLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color={theme.colors.green} />
-                  <Text style={styles.loadingText}>
-                    {t("feed.drawer.loading")}
-                  </Text>
-                </View>
-              ) : error ? (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorText}>
-                    {t("feed.drawer.error")}
-                  </Text>
-                </View>
-              ) : replies.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyText}>{t("feed.drawer.empty")}</Text>
-                </View>
-              ) : (
-                <View style={styles.repliesContainer}>
-                  {renderNestedReplies(replies)}
-                </View>
-              )}
-            </ScrollView>
-
-            {/* Reply Box at Bottom */}
-            {username && username !== "SPECTATOR" && (
-              <View
-                style={[
-                  styles.replySection,
-                  { paddingBottom: insets.bottom || theme.spacing.md },
-                ]}
-              >
-                <ReplyComposer
-                  parentAuthor={author}
-                  parentPermlink={permlink}
-                  onReplySuccess={(reply) =>
-                    setPosted((prev) => [...prev, { ...reply, replies: [] }])
-                  }
-                  placeholder={t("feed.drawer.reply_placeholder")}
-                  buttonLabel={t("feed.drawer.reply_button")}
-                />
-              </View>
+          <ThreadGate
+            key={JSON.stringify([author, permlink])}
+            author={author}
+            permlink={permlink}
+            fallback={(content) => (
+              <>
+                <DrawerHeader onBack={handleClose} />
+                <View style={styles.gate}>{content}</View>
+              </>
             )}
-          </KeyboardAvoidingView>
+          >
+            <DrawerBody
+              author={author}
+              permlink={permlink}
+              discussion={discussion}
+              partial={partial}
+              onBack={handleClose}
+            />
+          </ThreadGate>
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+/** Back arrow + title, with safe area padding. Shared by the thread and the private-check states. */
+function DrawerHeader({ onBack }: { onBack: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.headerContainer, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
+        </Pressable>
+        <Text style={styles.headerTitle}>{t("feed.conversation.title")}</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+    </View>
+  );
+}
+
+function DrawerBody({
+  author,
+  permlink,
+  discussion,
+  partial,
+  onBack,
+}: Pick<FullConversationDrawerProps, "author" | "permlink" | "discussion" | "partial"> & {
+  onBack: () => void;
+}) {
+  const { username } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { comments, isLoading, error } = useReplies(author, permlink, true);
+  // Replies posted from this drawer, shown until the next fetch includes them
+  // (the drawer refetches each time it opens). Same approach as app/conversation.tsx.
+  const [posted, setPosted] = useState<NestedDiscussion[]>([]);
+  const replies = [...comments, ...posted];
+
+  // Recursive function to render all nested replies as PostCards with only 1 level of indentation
+  const renderNestedReplies = (
+    replies: NestedDiscussion[],
+    depth: number = 0,
+  ): React.ReactElement[] => {
+    return replies.map((reply, index) => (
+      <View key={`${reply.author}/${reply.permlink}-${depth}-${index}`}>
+        {/* Add indentation only for depth > 0 (replies to replies) */}
+        <View style={depth > 0 ? styles.indentedReply : undefined}>
+          {/* Each reply is a full PostCard. PostCard now accepts NestedDiscussion as well as Discussion. */}
+          <PostCard post={reply} currentUsername={username} />
+        </View>
+        {/* Recursively render nested replies - they'll all get the same indentation */}
+        {reply.replies && reply.replies.length > 0 && (
+          <View>{renderNestedReplies(reply.replies, depth + 1)}</View>
+        )}
+
+        {/* Separator between same-level replies */}
+        {index < replies.length - 1 && <View style={styles.separator} />}
+      </View>
+    ));
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.keyboardAvoidingView}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      // KeyboardAvoidingView measures itself relative to the drawer, not
+      // the screen, so the partial drawer's distance from the top has to be
+      // passed in, or the composer stays under the keyboard. iOS only: Android
+      // was not reported and resizes the window itself.
+      keyboardVerticalOffset={
+        partial ? (Platform.OS === "ios" ? SCREEN_HEIGHT - PARTIAL_HEIGHT : 0) : insets.top
+      }
+    >
+      <DrawerHeader onBack={onBack} />
+
+      {/* Content */}
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Original Post */}
+        {discussion && (
+          <View style={styles.mainPost}>
+            <PostCard post={discussion} currentUsername={username} />
+          </View>
+        )}
+
+        <View style={styles.divider} />
+
+        {/* All Replies (Recursive) */}
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={theme.colors.green} />
+            <Text style={styles.loadingText}>
+              {t("feed.drawer.loading")}
+            </Text>
+          </View>
+        ) : error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>
+              {t("feed.drawer.error")}
+            </Text>
+          </View>
+        ) : replies.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>{t("feed.drawer.empty")}</Text>
+          </View>
+        ) : (
+          <View style={styles.repliesContainer}>
+            {renderNestedReplies(replies)}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Reply Box at Bottom */}
+      {username && username !== "SPECTATOR" && (
+        <View
+          style={[
+            styles.replySection,
+            { paddingBottom: insets.bottom || theme.spacing.md },
+          ]}
+        >
+          <ReplyComposer
+            parentAuthor={author}
+            parentPermlink={permlink}
+            onReplySuccess={(reply) =>
+              setPosted((prev) => [...prev, { ...reply, replies: [] }])
+            }
+            placeholder={t("feed.drawer.reply_placeholder")}
+            buttonLabel={t("feed.drawer.reply_button")}
+          />
+        </View>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -274,6 +298,11 @@ const styles = StyleSheet.create({
   },
   keyboardAvoidingView: {
     flex: 1,
+  },
+  gate: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
   headerContainer: {
     backgroundColor: theme.colors.background,
