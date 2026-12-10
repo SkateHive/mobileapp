@@ -9,10 +9,6 @@ function toNestedReply(reply: any, depth: number): NestedDiscussion {
     ...reply,
     url: `/${reply.category}/@${reply.author}/${reply.permlink}`,
     root_title: '',
-    // ponytail: zeroed like the old path did, so reply payouts read the same;
-    // pass the real value through if replies should show pending payouts.
-    pending_payout_value: '0.000 HBD',
-    total_pending_payout_value: '0.000 HBD',
     author_reputation: 0,
     promoted: '0.000 HBD',
     body_length: String(reply.body?.length || 0),

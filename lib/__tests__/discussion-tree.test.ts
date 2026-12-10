@@ -54,3 +54,16 @@ test("replies deeper than the cap are left out, like the old fetch", () => {
 test("a result without the root throws, so the hook falls back", () => {
   assert.throws(() => discussionToReplies({}, author, permlink));
 });
+
+test("an unpaid reply keeps its pending payout on both paths", async () => {
+  const reply = {
+    author: "b", permlink: "r", category: "x", body: "", active_votes: [], children: 0, replies: [],
+    pending_payout_value: "0.456 HBD", author_payout_value: "0.000 HBD", total_payout_value: "0.000 HBD",
+    curator_payout_value: "0.000 HBD",
+  };
+  const discussion = { "a/root": { author: "a", permlink: "root", children: 1, replies: ["b/r"] }, "b/r": reply };
+  const [fresh] = discussionToReplies(discussion, "a", "root");
+  const [old] = await fetchRepliesRecursively(async (a) => (a === "a" ? [reply] : []), "a", "root");
+  assert.equal(postPayout(fresh), 0.456);
+  assert.equal(postPayout(old), 0.456);
+});
