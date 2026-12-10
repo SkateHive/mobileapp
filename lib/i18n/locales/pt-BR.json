@@ -200,6 +200,7 @@
   "create.cover.frame_a11y": "Frame da capa do vídeo",
   "create.cover.hint": "Arraste para escolher qualquer frame. Aparece na grade do seu perfil — não dá pra mudar depois.",
   "create.cover.label": "CAPA",
+  "create.cover.preview_a11y": "Tocar ou pausar o vídeo",
   "create.error.start_failed": "Não foi possível iniciar o envio",
   "create.header.title": "Criar",
   "create.ig.caption_label": "Legenda",

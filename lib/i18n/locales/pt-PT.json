@@ -200,6 +200,7 @@
   "create.cover.frame_a11y": "Fotograma da capa do vídeo",
   "create.cover.hint": "Arrasta para escolher qualquer fotograma. Aparece na grelha do teu perfil — não dá para mudar depois.",
   "create.cover.label": "CAPA",
+  "create.cover.preview_a11y": "Reproduzir ou pausar o vídeo",
   "create.error.start_failed": "Não foi possível iniciar o carregamento",
   "create.header.title": "Criar",
   "create.ig.caption_label": "Legenda",

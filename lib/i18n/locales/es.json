@@ -200,6 +200,7 @@
   "create.cover.frame_a11y": "Fotograma de portada del video",
   "create.cover.hint": "Arrastra para elegir cualquier fotograma. Se muestra en la cuadrícula de tu perfil — no se puede cambiar después.",
   "create.cover.label": "PORTADA",
+  "create.cover.preview_a11y": "Reproducir o pausar el video",
   "create.error.start_failed": "No se pudo iniciar la subida",
   "create.header.title": "Crear",
   "create.ig.caption_label": "Pie de foto",

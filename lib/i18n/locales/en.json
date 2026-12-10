@@ -200,6 +200,7 @@
   "create.cover.frame_a11y": "Video cover frame",
   "create.cover.hint": "Drag to pick any frame. Shown on your profile grid, and it can't be changed later.",
   "create.cover.label": "COVER",
+  "create.cover.preview_a11y": "Play or pause the video",
   "create.error.start_failed": "Could not start the upload",
   "create.header.title": "Create",
   "create.ig.caption_label": "Caption",
