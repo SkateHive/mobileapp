@@ -125,32 +125,25 @@ QueryClientProvider
    source of truth — `ios/` is regenerated from it by prebuild, so do not edit the
    Podfile value directly.
 
-4. **Test account in auth-provider:** Hardcoded credentials in `lib/auth-provider.tsx`
-   let Apple reviewers log in with a simple password instead of a HIVE posting key.
-   Remove immediately after Apple approves the app:
-   - Delete the "APPLE REVIEW TEST ACCOUNT CONFIGURATION" block (`TEST_USERNAME`,
-     `TEST_POSTING_KEY`, `TEST_SIMPLE_PASSWORD` constants).
-   - Delete the "APPLE REVIEW TEST ACCOUNT LOGIC" block inside the login function.
+4. **HIVE RPC nodes:** Multiple fallback nodes configured in `hive-utils.ts`. If one fails, the client retries on the next. Don't hardcode a single node.
 
-5. **HIVE RPC nodes:** Multiple fallback nodes configured in `hive-utils.ts`. If one fails, the client retries on the next. Don't hardcode a single node.
+5. **Video autoplay:** Uses viewport tracking (`lib/ViewportTracker.tsx`). Videos auto-play when 60%+ visible, pause when scrolled away.
 
-6. **Video autoplay:** Uses viewport tracking (`lib/ViewportTracker.tsx`). Videos auto-play when 60%+ visible, pause when scrolled away.
-
-7. **Double padding on PostCard:** `components/Feed/PostCard.tsx` has its own
+6. **Double padding on PostCard:** `components/Feed/PostCard.tsx` has its own
    `paddingHorizontal: theme.spacing.md`, and the screens rendering it add
    theirs: feed, profile and conversation each apply 16, while the conversation
    drawer applies none. The card is therefore not inset the same everywhere.
    When changing card padding, check all four call sites instead of assuming
    the value is global.
 
-8. **Tests are plain `node:test` files run by `tsx`:** `pnpm test` runs the suites
+7. **Tests are plain `node:test` files run by `tsx`:** `pnpm test` runs the suites
    listed one by one in `package.json`'s `test` script. There is no runner config
    and no glob, so a new `__tests__/*.test.ts` file runs only once it is added to
    that list. Keep tested logic in modules that do not import React Native, or the
    suite cannot load it. `scripts/` holds the Android build/signing and
    native-string/widget-version sync scripts.
 
-9. **Build iOS with Xcode 26, not Xcode 27:** An app built against the iOS 27 SDK
+8. **Build iOS with Xcode 26, not Xcode 27:** An app built against the iOS 27 SDK
    crashes at launch on iOS 27 (`UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`),
    because iOS 27 requires the UIScene lifecycle and Expo SDK 54 / RN 0.81 does not
    adopt it. This applies to dev builds and to the TestFlight archive alike, until
@@ -166,7 +159,7 @@ QueryClientProvider
    target is below iOS 15 (SDWebImage, react-native-svg, react-native-maps), so
    check that the new versions declare 15 or later.
 
-10. **Video uploads in the background (iOS 26+):** `modules/background-upload` wraps
+9. **Video uploads in the background (iOS 26+):** `modules/background-upload` wraps
     `BGContinuedProcessingTask`. `lib/upload/upload-provider.tsx` starts one per video
     attempt, feeds it the job's progress and finishes it when the run ends. While it
     runs, iOS keeps the app (and the JS fetch, SSE and Hive publish) alive and shows
@@ -183,7 +176,7 @@ QueryClientProvider
     the `aps-environment` push entitlement. The App ID would then need Push
     Notifications, and a free personal team could not sign the dev client.
 
-11. **Never swap one Modal for another while it is being presented (iOS):** a Modal
+10. **Never swap one Modal for another while it is being presented (iOS):** a Modal
     presents from the tab screen's view controller, and iOS ignores a dismiss that
     arrives during the presentation animation. Unmounting a Modal mid-animation can
     leave its view controller presented, empty and invisible, swallowing every touch
@@ -202,7 +195,7 @@ pnpm
 pnpm install
 cp .env.example .env   # Configure API_BASE_URL
 pnpm dev               # Start Expo dev server
-pnpm test              # Unit tests (see gotcha 8)
+pnpm test              # Unit tests (see gotcha 7)
 ```
 
 Production builds do not use EAS: iOS is archived locally in Xcode and Android is
