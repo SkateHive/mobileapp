@@ -119,7 +119,10 @@ const VideoItem = React.memo(function VideoItem({
   // is aggressive, so far items keep the default there too.
   useEffect(() => {
     if (Platform.OS === "android") {
-      setAndroidBuffer(player, isActive ? "active" : isNeighbor ? "neighbor" : "idle");
+      // Out of the tab, the kept clip drops to the neighbor cap so it stops buffering
+      // ahead. What it already downloaded stays (ExoPlayer only trims free memory),
+      // so this caps the growth; it does not hand back the heap #100 ran out of.
+      setAndroidBuffer(player, isActive && isFocused ? "active" : isActive || isNeighbor ? "neighbor" : "idle");
       return;
     }
     try {
@@ -131,7 +134,7 @@ const VideoItem = React.memo(function VideoItem({
     } catch {
       // Player already released during a fast scroll.
     }
-  }, [isActive, isNeighbor, player]);
+  }, [isActive, isNeighbor, isFocused, player]);
 
   // Track when video actually starts playing — depends only on player to avoid duplicate subscriptions
   useEffect(() => {
@@ -291,10 +294,13 @@ export default function VideosScreen() {
   // Latest per-item state, readable from callbacks that must not change
   // identity: handleVote and renderItem read these instead of closing over
   // the maps, so a vote doesn't hand every mounted item a new render function.
-  // Leaving the tab releases every clip's player: the tab stays mounted (the
-  // `unmountOnBlur` option is gone in React Navigation 7), and on Android the
-  // idle players' buffers filled the 256 MB Java heap later in the feed and
-  // profile. Same-height placeholders keep the list's scroll position.
+  // Leaving the tab releases every clip's player except the one on screen: the
+  // tab stays mounted (the `unmountOnBlur` option is gone in React Navigation
+  // 7), and on Android the idle players' buffers filled the 256 MB Java heap
+  // later in the feed and profile. The current clip stays, paused, so coming
+  // back resumes it instead of loading it from scratch; one player is capped
+  // well under the heap (lib/video-buffer.ts). Same-height placeholders keep
+  // the list's scroll position.
   const screenFocused = useIsFocused();
   const itemStateRef = useRef({ currentIndex, likedStates, votingStates, voteCountStates, screenFocused });
   itemStateRef.current = { currentIndex, likedStates, votingStates, voteCountStates, screenFocused };
@@ -393,7 +399,7 @@ export default function VideosScreen() {
   const renderItem = useCallback(({ item, index }: { item: VideoPost; index: number }) => {
     const { currentIndex, likedStates, votingStates, voteCountStates, screenFocused } = itemStateRef.current;
     const key = `${item.author}-${item.permlink}`;
-    if (!screenFocused) return <View style={{ height: screenHeight }} />;
+    if (!screenFocused && index !== currentIndex) return <View style={{ height: screenHeight }} />;
     return (
       <VideoItem
         item={item}
