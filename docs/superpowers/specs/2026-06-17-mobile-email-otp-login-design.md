@@ -1,5 +1,7 @@
 # Mobile Email + OTP Login (Lite Accounts) — Design Spec
 
+> Note (2026-12-22): historical. skatehive.app and api.skatehive.app no longer run on Vercel; they are self-hosted on the OVH server, with envs on the server, not in Vercel.
+
 **Date:** 2026-06-17
 **Branch:** `email-login` (mobileapp)
 **Status:** Draft for review
