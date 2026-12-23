@@ -72,21 +72,32 @@ interface TranscodeStatusResponse {
   services: TranscodeService[];
 }
 
+// Used only when the API's status endpoint can't be reached. All three live
+// behind transcode.skatehive.app: OVH first, then the Mac Mini, then Oracle (slow).
 const FALLBACK_TRANSCODE_SERVICES: TranscodeService[] = [
   {
     priority: 1,
-    name: 'Mac Mini M4 (Primary)',
-    healthUrl: 'https://minivlad.tail83ea3e.ts.net/video/healthz',
-    transcodeUrl: 'https://minivlad.tail83ea3e.ts.net/video/transcode',
+    name: 'OVH (Primary)',
+    healthUrl: 'https://transcode.skatehive.app/healthz',
+    transcodeUrl: 'https://transcode.skatehive.app/transcode',
     isHealthy: true,
     responseTime: 0,
     lastChecked: '',
   },
   {
     priority: 2,
-    name: 'Oracle (Secondary)',
-    healthUrl: 'https://transcode.skatehive.app/healthz',
-    transcodeUrl: 'https://transcode.skatehive.app/transcode',
+    name: 'Mac Mini M4',
+    healthUrl: 'https://transcode.skatehive.app/macmini/video/healthz',
+    transcodeUrl: 'https://transcode.skatehive.app/macmini/video/transcode',
+    isHealthy: true,
+    responseTime: 0,
+    lastChecked: '',
+  },
+  {
+    priority: 3,
+    name: 'Oracle (slow)',
+    healthUrl: 'https://transcode.skatehive.app/oracle/healthz',
+    transcodeUrl: 'https://transcode.skatehive.app/oracle/transcode',
     isHealthy: true,
     responseTime: 0,
     lastChecked: '',
@@ -95,7 +106,7 @@ const FALLBACK_TRANSCODE_SERVICES: TranscodeService[] = [
 
 /**
  * Get direct transcoding endpoints in priority order.
- * Video blobs must never be posted through Vercel/API proxy routes because normal
+ * Video blobs must never be posted through API proxy routes because normal
  * mobile clips can hit FUNCTION_PAYLOAD_TOO_LARGE before the transcoder sees them.
  */
 async function getTranscodeServices(): Promise<TranscodeService[]> {

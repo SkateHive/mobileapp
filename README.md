@@ -32,7 +32,7 @@ Built with React Native and Expo. Posts, votes and payouts live on-chain; media 
 | Routing | Expo Router (file-based) |
 | Server state | TanStack Query |
 | Blockchain | `@hiveio/dhive` against several HIVE RPC nodes with failover |
-| Video | `expo-video`, transcoded through SkateHive's own worker and pinned to IPFS |
+| Video | `expo-video`, transcoded through SkateHive's own servers (`transcode.skatehive.app`) and pinned to SkateHive's own IPFS node |
 | Storage | `expo-secure-store` for keys, App Group `UserDefaults` for the widget |
 
 Dark theme only. FiraCode throughout. Styling is plain `StyleSheet`, with every colour and spacing value coming from `lib/theme.ts`.

@@ -68,7 +68,7 @@ This file provides context for AI agents working on this codebase.
 
 ### Media Upload Changes
 - Images: `lib/upload/image-upload.ts` (HEIC conversion + HIVE image hosting)
-- Videos: `lib/upload/video-upload.ts` (dynamic transcoder discovery + IPFS)
+- Videos: `lib/upload/video-upload.ts` (dynamic transcoder discovery + IPFS). The list comes from `/api/transcode/status`; `transcode.skatehive.app/transcode` is the OVH server (primary), with Mac Mini (`/macmini/video/*`) and Oracle (`/oracle/*`, slow) fallbacks on the same host. Videos are pinned to SkateHive's own IPFS node (gateway `ipfs.skatehive.app`), not Pinata.
 - Post assembly: `lib/upload/post-utils.ts` (permlink, tags, metadata, broadcast)
 
 ## Key Conventions
@@ -299,6 +299,10 @@ no `launch` for a tree; `snapshot`, `click`, `type` and `key back` work directly
   - `/feed?author=<user>&page=N&limit=M` lists one user's snaps; the profile reads it first and scans Hive history only when it fails (`lib/profile-posts.ts`). It also returns snaps from the 2024–25 container `xvlad/nxvsjarvmp`, which the Hive scan (only `peak.snaps` replies) never found.
 - `https://api.skatehive.app/api/userbase/*` — server-custody auth + Hive actions for email/lite accounts
 - `https://api.skatehive.app/api/instagram/post` + `/api/userbase/profile/instagram` — Instagram cross-post + handle (signature-auth)
-- `https://api.skatehive.app/api/transcode/status` — Video transcoding service
+- `https://api.skatehive.app/api/transcode/status` — Video transcoding service list (priority order: OVH → Mac Mini → Oracle)
+- `https://transcode.skatehive.app` — transcoder entry point (OVH primary; `/macmini/video/*` and `/oracle/*` fallbacks)
+- `https://ipfs.skatehive.app` — SkateHive's own IPFS gateway (replaced Pinata)
+
+`skatehive.app` and `api.skatehive.app` are self-hosted on SkateHive's OVH server (Docker + nginx), not on Vercel; `dev.skatehive.app` is still on Vercel. Older comments in the code that mention Vercel, Pinata or `*.ts.net` hosts describe the previous setup.
 - `https://images.hive.blog` — HIVE image CDN
 - HIVE RPC nodes (multiple, with failover)
